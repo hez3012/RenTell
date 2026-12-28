@@ -66,6 +66,21 @@ class AppSession extends ChangeNotifier {
     }
   }
 
+  /// Silently reloads the signed-in profile and enrollment state (used when
+  /// the app returns to the foreground, e.g. after the Owner accepts a Tenant).
+  Future<void> refreshSession() async {
+    if (_profile == null || _initializing) return;
+    try {
+      final AuthResult? restored = await authRepository.restoreSession();
+      if (restored == null) return;
+      _profile = restored.profile;
+      _enrollment = restored.enrollment;
+      notifyListeners();
+    } catch (_) {
+      // Keep the current session if a background refresh fails temporarily.
+    }
+  }
+
   Future<void> login({required String email, required String password}) async {
     final AuthResult result = await authRepository.login(
       email: email,

@@ -9,7 +9,7 @@ A Flutter mobile application for Android and iOS that helps boarding house owner
 
 ## Try RenTell
 
-- **Fastest (no setup):** download the signed Android APK from [GitHub Releases](https://github.com/hez3012/RenTell/releases/latest) (v1.0.1).
+- **Fastest (no setup):** download the signed Android APK from [GitHub Releases](https://github.com/hez3012/RenTell/releases/latest) (v1.0.2).
 - **Clone and run from source:** follow [SETUP.md](SETUP.md).
 
 ## Problem
@@ -63,7 +63,7 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 - ✅ **Phase 7B — email delivery worker:** Gmail secrets set on Supabase Edge Functions; `notification-worker` deployed (nodemailer + Gmail SMTP) reading pending `notification_logs`; DB trigger queues tenant payment due/overdue emails and move-out status emails, with subject/body/attempt/error tracking; `pg_cron` + `pg_net` job `rentell-email-worker` runs every 5 minutes. Verified live: test email processed/sent to the registered account (`processed:1, sent:1, failed:0`).
 - ✅ **Phase 7C — on-device local notifications (Huawei/no-GMS path):** `LocalNotificationService` (`flutter_local_notifications` + `timezone` Asia/Manila) initialized in live mode with Android `POST_NOTIFICATIONS`/boot receivers and reminder channel; `NotificationSyncService` resyncs per tenant sign-in/restore: payment due-date + 7-day overdue 09:00 PHT banners, room-condition D+3/D+7 (Designated Tenant), approved move-out schedule reminder 1 day before; generic lock-screen-safe copy and deep-link payloads; clears schedules on sign out / Owner mode
 - ✅ **Phase 8 QA:** analyze clean, 39 mock-mode tests pass, full backend workflow + reminder smoke tests pass, live APK smoke tests pass; checklist in `RenTell-Docs/docs/implementation/QA_CHECKLIST.md`
-- ✅ **Phase 9 release v1.0.0 → v1.0.1:** signed Android release APKs built with the project release keystore (outside Git), verified on Huawei Nova 7i, and attached to GitHub Releases. v1.0.1 fixes the release-only missing `INTERNET` permission (Google OAuth PKCE exchange / DNS failure) and persists/resumes pending OAuth registration across deep-link cold starts. Release signing config uses local ignored `android/key.properties` (template in `android/key.properties.example`). FCM remote push and production Supabase project remain deferred
+- ✅ **Phase 9 release v1.0.0 → v1.0.2:** signed Android release APKs built with the project release keystore (outside Git), verified on Huawei Nova 7i, and attached to GitHub Releases. v1.0.1 fixed release-only missing `INTERNET` permission + OAuth cold-start resume; v1.0.2 fixes accepted/rejected Tenant onboarding sync (accepted membership marks profile onboarding complete; active tenants are not pulled back into invite steps; stale profile updates no longer clear `onboarding_completed_at`; app refreshes session on resume). Release signing config uses local ignored `android/key.properties` (template in `android/key.properties.example`). FCM remote push and production Supabase project remain deferred
 
 Reference documents (concept paper and installation guide) are in [`docs/reference/`](docs/reference/).
 

@@ -56,7 +56,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   Future<AuthResult> _resultFor(UserProfile profile) async {
     TenantEnrollmentInfo? enrollment;
-    if (profile.isTenant) {
+    if (profile.isTenant && !profile.onboardingCompleted) {
       enrollment = await _loadEnrollment();
     }
     return AuthResult(profile: profile, enrollment: enrollment);
@@ -187,19 +187,26 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<UserProfile> updateProfile(UserProfile profile) async {
+    final Map<String, dynamic> updates = <String, dynamic>{
+      'display_name': profile.displayName.trim(),
+      'contact_number': profile.contactNumber.trim(),
+    };
+    if (profile.photoPath != null) {
+      updates['photo_path'] = profile.photoPath;
+    }
+    if (profile.onboardingStep != null) {
+      updates['onboarding_step'] = profile.onboardingStep;
+    }
+    if (profile.onboardingCompletedAt != null) {
+      updates['onboarding_completed_at'] = profile.onboardingCompletedAt!
+          .toUtc()
+          .toIso8601String();
+    }
     try {
       final Map<String, dynamic> row = mapOf(
         await _client
             .from('profiles')
-            .update(<String, dynamic>{
-              'display_name': profile.displayName.trim(),
-              'contact_number': profile.contactNumber.trim(),
-              'photo_path': profile.photoPath,
-              'onboarding_step': profile.onboardingStep,
-              'onboarding_completed_at': profile.onboardingCompletedAt
-                  ?.toUtc()
-                  .toIso8601String(),
-            })
+            .update(updates)
             .eq('id', profile.id)
             .select()
             .single(),
@@ -246,12 +253,20 @@ class SupabaseAuthRepository implements AuthRepository {
       throw const AuthException('Invitation is no longer valid.');
     }
     try {
-      final UserProfile updated = await updateProfile(
-        profile.copyWith(
-          displayName: profile.displayName.trim(),
-          contactNumber: profile.contactNumber.trim(),
-        ),
+      // Only update fields the Tenant can edit here; never clobber
+      // onboarding_completed_at with a stale cached profile.
+      final Map<String, dynamic> row = mapOf(
+        await _client
+            .from('profiles')
+            .update(<String, dynamic>{
+              'display_name': profile.displayName.trim(),
+              'contact_number': profile.contactNumber.trim(),
+            })
+            .eq('id', profile.id)
+            .select()
+            .single(),
       );
+      final UserProfile updated = profileFromMap(row);
       await _client.rpc(
         'redeem_invitation',
         params: <String, dynamic>{
@@ -260,7 +275,7 @@ class SupabaseAuthRepository implements AuthRepository {
         },
       );
       _pendingInvitationCode = null;
-      return await _resultFor(updated.copyWith(onboardingStep: 'pending'));
+      return await _resultFor(updated);
     } on PostgrestException catch (error) {
       throw AuthException(error.message);
     }
