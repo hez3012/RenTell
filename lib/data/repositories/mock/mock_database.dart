@@ -1,0 +1,342 @@
+import '../../models/app_notification.dart';
+import '../../models/billing.dart';
+import '../../models/incident.dart';
+import '../../models/move_out_request.dart';
+import '../../models/occupancy_group.dart';
+import '../../models/property.dart';
+import '../../models/room.dart';
+import '../../models/room_condition.dart';
+import '../../models/user_profile.dart';
+
+/// In-memory sample data for the frontend-first phase.
+class MockDatabase {
+  final String ownerId = 'owner-1';
+  final String tenantId = 'tenant-1';
+  final String tenantGroupId = 'g1';
+
+  final UserProfile ownerProfile = UserProfile(
+    id: 'owner-1',
+    role: AppRole.owner,
+    displayName: 'Nena Reyes',
+    email: 'nena.reyes@gmail.com',
+    contactNumber: '0917 555 0142',
+    onboardingCompletedAt: DateTime(2026, 10, 1),
+  );
+
+  final UserProfile tenantProfile = UserProfile(
+    id: 'tenant-1',
+    role: AppRole.tenant,
+    displayName: 'Mika Santos',
+    email: 'mika.santos@gmail.com',
+    contactNumber: '0918 555 0198',
+    onboardingCompletedAt: DateTime(2026, 10, 2),
+  );
+
+  final List<Property> properties = <Property>[
+    const Property(
+      id: 'p1',
+      ownerId: 'owner-1',
+      name: 'Reyes Boarding House',
+      address: '123 Gen. Santos Ave., Lower Bicutan, Taguig City',
+      description: 'Main boarding house — three rooms.',
+    ),
+    const Property(
+      id: 'p2',
+      ownerId: 'owner-1',
+      name: 'Reyes Apartment',
+      address: '45 M.L. Quezon St., Taguig City',
+      description: 'Two-door apartment units.',
+    ),
+  ];
+
+  final List<Room> rooms = <Room>[
+    const Room(
+      id: 'r101',
+      propertyId: 'p1',
+      label: 'Room 101',
+      description: 'Corner room with electric fan and shared CR access.',
+      availability: RoomAvailability.occupied,
+    ),
+    const Room(
+      id: 'r102',
+      propertyId: 'p1',
+      label: 'Room 102',
+      description: 'Street-facing room.',
+      availability: RoomAvailability.occupied,
+    ),
+    const Room(
+      id: 'r204',
+      propertyId: 'p1',
+      label: 'Room 204',
+      description: 'Top-floor room.',
+      availability: RoomAvailability.reserved,
+    ),
+    const Room(
+      id: 'rA',
+      propertyId: 'p2',
+      label: 'Unit A',
+      description: 'Ground-floor unit.',
+      availability: RoomAvailability.occupied,
+    ),
+    const Room(
+      id: 'rB',
+      propertyId: 'p2',
+      label: 'Unit B',
+      description: 'Ground-floor unit.',
+      availability: RoomAvailability.vacant,
+    ),
+  ];
+
+  final List<OccupancyGroup> groups = <OccupancyGroup>[
+    const OccupancyGroup(
+      id: 'g1',
+      roomId: 'r101',
+      roomLabel: 'Room 101',
+      groupName: 'Santos Family',
+      status: OccupancyStatus.active,
+      monthlyRentCentavos: 300000,
+      dueDay: 5,
+    ),
+    const OccupancyGroup(
+      id: 'g2',
+      roomId: 'r102',
+      roomLabel: 'Room 102',
+      groupName: 'Dela Cruz Household',
+      status: OccupancyStatus.active,
+      monthlyRentCentavos: 350000,
+      dueDay: 10,
+    ),
+    const OccupancyGroup(
+      id: 'g3',
+      roomId: 'r204',
+      roomLabel: 'Room 204',
+      groupName: 'Lim Family',
+      status: OccupancyStatus.setup,
+      monthlyRentCentavos: 280000,
+      dueDay: 5,
+    ),
+    const OccupancyGroup(
+      id: 'g4',
+      roomId: 'rA',
+      roomLabel: 'Unit A',
+      groupName: 'Bautista Family',
+      status: OccupancyStatus.active,
+      monthlyRentCentavos: 450000,
+      dueDay: 15,
+    ),
+  ];
+
+  final List<BillingPeriod> periods = <BillingPeriod>[
+    BillingPeriod(
+      id: 'bp1',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      propertyName: 'Reyes Boarding House',
+      roomLabel: 'Room 101',
+      periodLabel: 'December 2026',
+      dueDate: DateTime(2027, 1, 5),
+      amountDueCentavos: 300000,
+      paidCentavos: 150000,
+      status: PaymentStatus.partiallyPaid,
+    ),
+    BillingPeriod(
+      id: 'bp2',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      propertyName: 'Reyes Boarding House',
+      roomLabel: 'Room 101',
+      periodLabel: 'November 2026',
+      dueDate: DateTime(2026, 12, 5),
+      amountDueCentavos: 300000,
+      paidCentavos: 300000,
+      status: PaymentStatus.fullyPaid,
+    ),
+    BillingPeriod(
+      id: 'bp3',
+      groupId: 'g2',
+      groupName: 'Dela Cruz Household',
+      propertyName: 'Reyes Boarding House',
+      roomLabel: 'Room 102',
+      periodLabel: 'December 2026',
+      dueDate: DateTime(2026, 12, 10),
+      amountDueCentavos: 350000,
+      paidCentavos: 0,
+      status: PaymentStatus.overdue,
+    ),
+    BillingPeriod(
+      id: 'bp4',
+      groupId: 'g4',
+      groupName: 'Bautista Family',
+      propertyName: 'Reyes Apartment',
+      roomLabel: 'Unit A',
+      periodLabel: 'December 2026',
+      dueDate: DateTime(2027, 1, 15),
+      amountDueCentavos: 450000,
+      paidCentavos: 0,
+      status: PaymentStatus.unpaid,
+    ),
+    BillingPeriod(
+      id: 'bp5',
+      groupId: 'g4',
+      groupName: 'Bautista Family',
+      propertyName: 'Reyes Apartment',
+      roomLabel: 'Unit A',
+      periodLabel: 'November 2026',
+      dueDate: DateTime(2026, 12, 15),
+      amountDueCentavos: 450000,
+      paidCentavos: 450000,
+      status: PaymentStatus.fullyPaid,
+    ),
+  ];
+
+  final List<IncidentReport> incidents = <IncidentReport>[
+    IncidentReport(
+      id: 'inc1',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      roomLabel: 'Room 101',
+      category: IncidentCategory.maintenance,
+      status: IncidentStatus.inProgress,
+      description: 'Leaking faucet in the comfort room.',
+      locationArea: 'Comfort room',
+      reportedBy: 'Mika Santos',
+      reportedAt: DateTime(2026, 12, 18, 14, 20),
+    ),
+    IncidentReport(
+      id: 'inc2',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      roomLabel: 'Room 101',
+      category: IncidentCategory.missingItem,
+      status: IncidentStatus.underReview,
+      description: 'Electric fan is missing from the room.',
+      locationArea: 'Room 101',
+      reportedBy: 'Owner',
+      reportedAt: DateTime(2026, 12, 20, 9, 10),
+    ),
+    IncidentReport(
+      id: 'inc3',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      roomLabel: 'Room 101',
+      category: IncidentCategory.safetySecurity,
+      status: IncidentStatus.submitted,
+      description: 'Loose window lock in the bedroom.',
+      locationArea: 'Bedroom window',
+      reportedBy: 'Mika Santos',
+      reportedAt: DateTime(2026, 12, 26, 18, 45),
+    ),
+    IncidentReport(
+      id: 'inc4',
+      groupId: 'g2',
+      groupName: 'Dela Cruz Household',
+      roomLabel: 'Room 102',
+      category: IncidentCategory.damage,
+      status: IncidentStatus.submitted,
+      description: 'Small hole in the screen door.',
+      locationArea: 'Main door',
+      reportedBy: 'Owner',
+      reportedAt: DateTime(2026, 12, 22, 11, 0),
+    ),
+  ];
+
+  final List<MoveOutRequest> moveOutRequests = <MoveOutRequest>[
+    MoveOutRequest(
+      id: 'mor1',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      roomLabel: 'Room 101',
+      tenantName: 'Jomar Santos',
+      requestedDepartureAt: DateTime(2026, 12, 30, 17, 0),
+      status: MoveOutStatus.pendingReview,
+      reason: 'Work or School Relocation',
+    ),
+    MoveOutRequest(
+      id: 'mor2',
+      groupId: 'g2',
+      groupName: 'Dela Cruz Household',
+      roomLabel: 'Room 102',
+      tenantName: 'Ana Dela Cruz',
+      requestedDepartureAt: DateTime(2027, 1, 5, 12, 0),
+      status: MoveOutStatus.approvedScheduled,
+      reason: 'Moving to Another Residence',
+    ),
+  ];
+
+  final List<RoomConditionRecord> conditionRecords = <RoomConditionRecord>[
+    RoomConditionRecord(
+      id: 'rc1',
+      groupId: 'g1',
+      groupName: 'Santos Family',
+      roomLabel: 'Room 101',
+      status: RoomConditionStatus.awaitingAcknowledgment,
+      itemCount: 8,
+      publishedAt: DateTime(2026, 12, 15, 10, 0),
+    ),
+  ];
+
+  final List<AppNotification> ownerNotifications = <AppNotification>[
+    AppNotification(
+      id: 'n1',
+      title: 'New move-out request',
+      body: 'Jomar Santos requested to move out of Room 101 on Dec 30, 5:00 PM PHT.',
+      type: AppNotificationType.moveOut,
+      createdAt: DateTime(2026, 12, 28, 8, 15),
+    ),
+    AppNotification(
+      id: 'n2',
+      title: 'Payment recorded',
+      body: '₱1,500.00 partial payment recorded for Santos Family (December 2026).',
+      type: AppNotificationType.payment,
+      createdAt: DateTime(2026, 12, 27, 16, 40),
+    ),
+    AppNotification(
+      id: 'n3',
+      title: 'Incident reported',
+      body: 'Mika Santos reported a loose window lock in Room 101.',
+      type: AppNotificationType.incident,
+      createdAt: DateTime(2026, 12, 26, 18, 46),
+      isRead: true,
+    ),
+  ];
+
+  final List<AppNotification> tenantNotifications = <AppNotification>[
+    AppNotification(
+      id: 'tn1',
+      title: 'Room condition ready for review',
+      body: 'Acknowledge the initial room condition record for Room 101.',
+      type: AppNotificationType.roomCondition,
+      createdAt: DateTime(2026, 12, 15, 10, 5),
+    ),
+    AppNotification(
+      id: 'tn2',
+      title: 'Payment due soon',
+      body: 'Your ₱1,500.00 balance for December 2026 is due on Jan 5, 2027.',
+      type: AppNotificationType.payment,
+      createdAt: DateTime(2026, 12, 27, 9, 0),
+    ),
+    AppNotification(
+      id: 'tn3',
+      title: 'Incident update',
+      body: 'Leaking faucet in the comfort room is now In Progress.',
+      type: AppNotificationType.incident,
+      createdAt: DateTime(2026, 12, 19, 11, 0),
+      isRead: true,
+    ),
+  ];
+
+  List<String> groupIdsForOwner(String ownerId) {
+    final List<String> propertyIds = properties
+        .where((Property p) => p.ownerId == ownerId)
+        .map((Property p) => p.id)
+        .toList();
+    final List<String> roomIds = rooms
+        .where((Room r) => propertyIds.contains(r.propertyId))
+        .map((Room r) => r.id)
+        .toList();
+    return groups
+        .where((OccupancyGroup g) => roomIds.contains(g.roomId))
+        .map((OccupancyGroup g) => g.id)
+        .toList();
+  }
+}

@@ -45,15 +45,16 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 
 ## Project Status
 
-**Early development / planning phase.**
+**Frontend foundation (mock-data phase) — in progress.**
 
-- ✅ Flutter development environment and Android tooling set up
-- ✅ Supabase development project, CLI link, and a `health-check` Edge Function configured
-- ✅ Core Flutter packages installed
-- ✅ System architecture decisions documented (accounts, occupancy groups, shared billing, move-out lifecycle, account deletion, timezone standard)
-- ⏳ Remaining architecture topics and database blueprint in progress
-- ⏳ UI/UX design system — not started
-- ⏳ Application features and database schema — not started (`lib/main.dart` is still the Flutter starter app)
+- ✅ Full architecture, database blueprint, and UI/UX design system documented
+- ✅ **Cyber Lime** theme (Material 3) with bundled Plus Jakarta Sans fonts
+- ✅ Optimized logo assets (WebP) + Android/iOS app icons from the RenTell logo
+- ✅ Reusable design-system widgets (buttons, inputs, cards, status pills, hero header, notification tiles, billing period cards)
+- ✅ Mock data layer: models, repository contracts, mock repositories with sample data
+- ✅ Router with auth/role guards; Splash, Welcome/Role, Owner shell (Home · Properties · Payments · More), Tenant shell (Home · Payments · Reports · More)
+- ✅ 5 widget tests + `flutter analyze` clean + debug APK builds & runs on the Huawei Nova 7i
+- ⏳ Next: real auth/onboarding screens, full Owner/Tenant feature screens, then Supabase backend integration, email/push notifications, QA and release APK on GitHub Releases
 
 Reference documents (concept paper and installation guide) are in [`docs/reference/`](docs/reference/).
 
@@ -61,17 +62,25 @@ Reference documents (concept paper and installation guide) are in [`docs/referen
 
 ```text
 rentell/
-├── lib/                        # Flutter application code (starter only)
-├── android/ · ios/             # Platform projects (app ID com.rentell.app)
+├── lib/
+│   ├── app/                    # app.dart, router (GoRouter + guards), AppSession
+│   ├── core/                   # theme (Cyber Lime), widgets, utils/formatters
+│   ├── data/                   # models, repository contracts, mock repositories + sample data
+│   └── features/               # splash, welcome, owner/*, tenant/*
+├── assets/
+│   ├── fonts/                  # Plus Jakarta Sans (OFL)
+│   └── images/branding/        # optimized logo WebP assets
+├── android/ · ios/             # Platform projects (app ID com.rentell.app, new app icons)
 ├── supabase/
 │   ├── functions/health-check/ # Deployed test Edge Function
 │   ├── migrations/             # Version-controlled SQL migrations (empty placeholder)
 │   └── config.toml             # Supabase CLI local config
 ├── docs/reference/             # Concept paper and installation guide (PDF)
+├── test/                       # Widget tests
 ├── .vscode/                    # Shared editor settings (Deno config)
 ├── SETUP.md                    # Clone-and-run guide
 ├── package.json                # Supabase CLI dev dependency
-└── pubspec.yaml                # Flutter dependencies
+└── pubspec.yaml                # Flutter dependencies, fonts, assets
 ```
 
 ## Getting Started (Developers)

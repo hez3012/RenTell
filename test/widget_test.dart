@@ -1,30 +1,104 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:rentell/main.dart';
+import 'package:rentell/app/app.dart';
+import 'package:rentell/app/state/app_session.dart';
+import 'package:rentell/core/theme/app_colors.dart';
+import 'package:rentell/core/theme/app_theme.dart';
+import 'package:rentell/core/widgets/app_button.dart';
+import 'package:rentell/core/widgets/status_pill.dart';
+import 'package:rentell/data/repositories/mock/mock_auth_repository.dart';
+import 'package:rentell/data/repositories/mock/mock_database.dart';
+import 'package:rentell/features/splash/splash_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('splash then welcome screen after bootstrap', (
+    WidgetTester tester,
+  ) async {
+    final MockDatabase db = MockDatabase();
+    final AppSession session = AppSession(
+      authRepository: MockAuthRepository(db),
+    );
+    session.bootstrap();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(RenTellApp(session: session, database: db));
+    expect(find.byType(SplashScreen), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    expect(find.text('CONTINUE AS'), findsOneWidget);
+    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('Tenant'), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('owner demo opens the owner dashboard', (
+    WidgetTester tester,
+  ) async {
+    final MockDatabase db = MockDatabase();
+    final AppSession session = AppSession(
+      authRepository: MockAuthRepository(db),
+    );
+    session.bootstrap();
+
+    await tester.pumpWidget(RenTellApp(session: session, database: db));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('Owner'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    expect(find.text('OWNER DASHBOARD'), findsOneWidget);
+    expect(find.text('Pending move-out requests'), findsOneWidget);
+    expect(find.text('Outstanding'), findsOneWidget);
+  });
+
+  testWidgets('tenant demo opens the tenant dashboard', (
+    WidgetTester tester,
+  ) async {
+    final MockDatabase db = MockDatabase();
+    final AppSession session = AppSession(
+      authRepository: MockAuthRepository(db),
+    );
+    session.bootstrap();
+
+    await tester.pumpWidget(RenTellApp(session: session, database: db));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('Tenant'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    expect(find.text('TENANT DASHBOARD'), findsOneWidget);
+    expect(find.text('SHARED BALANCE'), findsOneWidget);
+    expect(find.text('Quick actions'), findsOneWidget);
+  });
+
+  testWidgets('status pill renders its label', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: StatusPill(label: 'Overdue', tone: StatusTone.danger),
+        ),
+      ),
+    );
+    expect(find.text('Overdue'), findsOneWidget);
+  });
+
+  testWidgets('loading button blocks taps and shows progress', (
+    WidgetTester tester,
+  ) async {
+    bool tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: AppButton(
+            label: 'Save',
+            isLoading: true,
+            onPressed: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    expect(tapped, isFalse);
+    expect(AppColors.limeNeon, const Color(0xFF8FD728));
   });
 }
