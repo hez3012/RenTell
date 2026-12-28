@@ -35,6 +35,16 @@ abstract class AuthRepository {
   /// completion. Mock mode simply stores it in the session draft.
   Future<void> prepareRegistrationPassword(String password);
 
+  /// Starts the email OTP password recovery flow (generic response).
+  Future<void> requestPasswordReset(String email);
+
+  /// Verifies the recovery OTP, sets the new password, and revokes sessions.
+  Future<void> resetPasswordWithOtp({
+    required String email,
+    required String code,
+    required String newPassword,
+  });
+
   Future<AuthResult> login({required String email, required String password});
 
   /// Temporary mock entry point for quick demos; removed once Supabase Auth

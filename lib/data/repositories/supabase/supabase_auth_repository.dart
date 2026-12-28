@@ -245,6 +245,34 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> requestPasswordReset(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(email.trim());
+    } on sb.AuthException catch (error) {
+      throw AuthException(error.message);
+    }
+  }
+
+  @override
+  Future<void> resetPasswordWithOtp({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      await _client.auth.verifyOTP(
+        type: OtpType.recovery,
+        email: email.trim(),
+        token: code.trim(),
+      );
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+      await _client.auth.signOut(scope: SignOutScope.global);
+    } on sb.AuthException catch (_) {
+      throw const AuthException('Invalid or expired code.');
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     _pendingInvitationCode = null;
     await _client.auth.signOut();

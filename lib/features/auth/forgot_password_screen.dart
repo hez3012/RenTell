@@ -9,6 +9,7 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../data/repositories/auth_repository.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/password_checklist.dart';
 
@@ -20,8 +21,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  static const String _demoOtp = '123456';
-
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _codeController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -41,7 +40,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _sendCode() {
+  Future<void> _sendCode() async {
     FocusScope.of(context).unfocus();
     final String? emailError = Validators.email(_emailController.text);
     if (emailError != null) {
@@ -49,10 +48,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
     setState(() {
-      _step = 1;
+      _loading = true;
       _errorText = null;
-      _rules = PasswordRules.evaluate('', _emailController.text);
     });
+    try {
+      await context.read<AppSession>().authRepository.requestPasswordReset(
+        _emailController.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _step = 1;
+        _rules = PasswordRules.evaluate('', _emailController.text.trim());
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorText = error is AuthException
+            ? error.message
+            : 'Could not send the recovery code. Please try again.';
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _resetPassword() async {
@@ -74,15 +91,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       setState(() => _errorText = 'Passwords do not match.');
       return;
     }
-    if (code != _demoOtp) {
-      setState(() => _errorText = 'Invalid or expired code.');
-      return;
-    }
     setState(() {
       _loading = true;
       _errorText = null;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    try {
+      await context.read<AppSession>().authRepository.resetPasswordWithOtp(
+        email: _emailController.text.trim(),
+        code: code,
+        newPassword: password,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = error is AuthException
+            ? error.message
+            : 'Could not reset your password. Please try again.';
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() => _loading = false);
     await showDialog<void>(
@@ -119,27 +147,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.read<AppSession>().demoMode) {
-      return AuthScaffold(
-        title: 'Forgot password',
-        onBack: () => context.go('/login'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'Password recovery by email OTP will be enabled once the RenTell Gmail SMTP sender is configured (Phase 7). For now, sign in with your RenTell password or contact your Owner/admin for account help.',
-              style: AppTypography.bodyLarge.copyWith(height: 1.45),
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: 'Back to login',
-              expand: true,
-              onPressed: () => context.go('/login'),
-            ),
-          ],
-        ),
-      );
-    }
     final bool stepOne = _step == 1;
     return AuthScaffold(
       title: stepOne ? 'Enter your code' : 'Forgot password',
@@ -187,7 +194,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           InlineError(message: _errorText!),
         ],
         const SizedBox(height: 20),
-        AppButton(label: 'Send code', expand: true, onPressed: _sendCode),
+        AppButton(
+          label: 'Send code',
+          expand: true,
+          isLoading: _loading,
+          onPressed: _loading ? null : _sendCode,
+        ),
       ],
     );
   }
@@ -214,7 +226,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Demo preview: use code $_demoOtp. Codes expire after 15 minutes.',
+                  context.read<AppSession>().demoMode
+                      ? 'Demo preview: use code 123456. Codes expire after 15 minutes.'
+                      : 'Enter the 6-digit code from your email. Codes expire after 15 minutes.',
                   style: AppTypography.bodySmall.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w500,

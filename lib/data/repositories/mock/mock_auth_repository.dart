@@ -339,6 +339,25 @@ class MockAuthRepository implements AuthRepository {
   Future<void> prepareRegistrationPassword(String password) async {}
 
   @override
+  Future<void> requestPasswordReset(String email) async {}
+
+  @override
+  Future<void> resetPasswordWithOtp({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (code.trim() != '123456') {
+      throw const AuthException('Invalid or expired code.');
+    }
+    final account = _accounts[_key(email)];
+    if (account != null) {
+      account.password = newPassword;
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     _currentEmail = null;
   }
