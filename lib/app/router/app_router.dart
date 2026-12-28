@@ -296,6 +296,17 @@ String? _redirect(AppSession session, String location) {
 
   final UserProfile? profile = session.profile;
 
+  // ---- Not signed in: pending OAuth/registration wins over all entry routes ----
+  if (profile == null) {
+    if (session.draftRole != null && session.draftEmail != null) {
+      if (location == '/register/password') return null;
+      if (location == '/register/profile') {
+        return session.draftPassword == null ? '/register/password' : null;
+      }
+      return '/register/password';
+    }
+  }
+
   // ---- Not signed in: public + registration routes only ----
   if (profile == null) {
     const Set<String> publicRoutes = <String>{
@@ -305,16 +316,6 @@ String? _redirect(AppSession session, String location) {
     };
     if (location == '/splash') return '/welcome';
     if (publicRoutes.contains(location)) return null;
-
-    // A pending OAuth/registration draft must win over the role-selection
-    // route so the callback resumes on the password step (even after cold start).
-    if (session.draftRole != null && session.draftEmail != null) {
-      if (location == '/register/password') return null;
-      if (location == '/register/profile') {
-        return session.draftPassword == null ? '/register/password' : null;
-      }
-      return '/register/password';
-    }
 
     final bool isRoleRoute =
         location.startsWith('/register/') &&

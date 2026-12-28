@@ -69,7 +69,10 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
     final bool canContinue = _rules.isValid && matches;
 
     return AuthScaffold(
-      onBack: () => context.pop(),
+      onBack: () {
+        context.read<AppSession>().cancelRegistration();
+        context.pop();
+      },
       title: 'Create your RenTell password',
       subtitle: 'After registering with Google, you create a separate password for future logins.',
       child: Column(
