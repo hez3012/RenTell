@@ -1,34 +1,30 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/models/tenant_enrollment.dart';
+import '../../data/models/user_profile.dart';
+import '../../features/auth/create_password_screen.dart';
+import '../../features/auth/forgot_password_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/profile_setup_screen.dart';
+import '../../features/auth/register_role_screen.dart';
+import '../../features/owner/onboarding/owner_onboarding_screen.dart';
 import '../../features/owner/owner_shell.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/tenant/onboarding/tenant_enrollment_info_screen.dart';
+import '../../features/tenant/onboarding/tenant_enrollment_status_screen.dart';
+import '../../features/tenant/onboarding/tenant_join_screen.dart';
 import '../../features/tenant/tenant_shell.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../state/app_session.dart';
 
-/// Router with auth/role guards. Splash is shown while the session restores.
+/// Router with auth, role, onboarding, and tenant-enrollment guards.
 GoRouter createAppRouter(AppSession session) {
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: session,
-    redirect: (BuildContext context, GoRouterState state) {
-      final String location = state.matchedLocation;
-
-      if (session.initializing) {
-        return location == '/splash' ? null : '/splash';
-      }
-
-      final profile = session.profile;
-      if (profile == null) {
-        return location == '/welcome' ? null : '/welcome';
-      }
-
-      if (profile.isOwner) {
-        return location == '/owner' ? null : '/owner';
-      }
-      return location == '/tenant' ? null : '/tenant';
-    },
+    redirect: (BuildContext context, GoRouterState state) =>
+        _redirect(session, state.matchedLocation),
     routes: <RouteBase>[
       GoRoute(
         path: '/splash',
@@ -41,9 +37,58 @@ GoRouter createAppRouter(AppSession session) {
             const WelcomeScreen(),
       ),
       GoRoute(
+        path: '/login',
+        builder: (BuildContext context, GoRouterState state) =>
+            const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (BuildContext context, GoRouterState state) =>
+            const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/register/password',
+        builder: (BuildContext context, GoRouterState state) =>
+            const CreatePasswordScreen(),
+      ),
+      GoRoute(
+        path: '/register/profile',
+        builder: (BuildContext context, GoRouterState state) =>
+            const ProfileSetupScreen(),
+      ),
+      GoRoute(
+        path: '/register/:role',
+        builder: (BuildContext context, GoRouterState state) {
+          final String role = state.pathParameters['role'] ?? 'owner';
+          return RegisterRoleScreen(
+            role: role == 'tenant' ? AppRole.tenant : AppRole.owner,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/owner/onboarding',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OwnerOnboardingScreen(),
+      ),
+      GoRoute(
         path: '/owner',
         builder: (BuildContext context, GoRouterState state) =>
             const OwnerShell(),
+      ),
+      GoRoute(
+        path: '/tenant/join',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantJoinScreen(),
+      ),
+      GoRoute(
+        path: '/tenant/enrollment-info',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantEnrollmentInfoScreen(),
+      ),
+      GoRoute(
+        path: '/tenant/enrollment-status',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantEnrollmentStatusScreen(),
       ),
       GoRoute(
         path: '/tenant',
@@ -52,4 +97,82 @@ GoRouter createAppRouter(AppSession session) {
       ),
     ],
   );
+}
+
+String? _redirect(AppSession session, String location) {
+  if (session.initializing) {
+    return location == '/splash' ? null : '/splash';
+  }
+
+  final UserProfile? profile = session.profile;
+
+  // ---- Not signed in: public + registration routes only ----
+  if (profile == null) {
+    const Set<String> publicRoutes = <String>{
+      '/welcome',
+      '/login',
+      '/forgot-password',
+    };
+    if (location == '/splash') return '/welcome';
+    if (publicRoutes.contains(location)) return null;
+
+    final bool isRoleRoute =
+        location.startsWith('/register/') &&
+        location != '/register/password' &&
+        location != '/register/profile';
+    if (isRoleRoute) return null;
+
+    if (location == '/register/password') {
+      return session.draftRole == null ? '/welcome' : null;
+    }
+    if (location == '/register/profile') {
+      if (session.draftRole == null) return '/welcome';
+      if (session.draftPassword == null) return '/register/password';
+      return null;
+    }
+    return '/welcome';
+  }
+
+  // ---- Owner ----
+  if (profile.isOwner) {
+    if (!profile.onboardingCompleted) {
+      return location == '/owner/onboarding' ? null : '/owner/onboarding';
+    }
+    return location == '/owner' ? null : '/owner';
+  }
+
+  // ---- Tenant ----
+  final TenantEnrollmentInfo? enrollment = session.enrollment;
+
+  // Active tenant (demo tenant or approved enrollment).
+  if (profile.onboardingCompleted && enrollment == null) {
+    return location == '/tenant' ? null : '/tenant';
+  }
+
+  // Newly registered tenant, no enrollment request yet.
+  if (enrollment == null) {
+    if (location == '/tenant/join') return null;
+    if (location == '/tenant/enrollment-info' &&
+        session.invitationPreview != null) {
+      return null;
+    }
+    return '/tenant/join';
+  }
+
+  // Pending owner verification.
+  if (enrollment.status == TenantEnrollmentStatus.pending) {
+    return location == '/tenant/enrollment-status'
+        ? null
+        : '/tenant/enrollment-status';
+  }
+
+  // Rejected: may view status or enter a new invitation code.
+  if (location == '/tenant/enrollment-status' || location == '/tenant/join') {
+    return null;
+  }
+  if (location == '/tenant/enrollment-info' &&
+      session.invitationPreview != null) {
+    return null;
+  }
+  return '/tenant/enrollment-status';
 }

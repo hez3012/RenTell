@@ -52,9 +52,10 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 - ✅ Optimized logo assets (WebP) + Android/iOS app icons from the RenTell logo
 - ✅ Reusable design-system widgets (buttons, inputs, cards, status pills, hero header, notification tiles, billing period cards)
 - ✅ Mock data layer: models, repository contracts, mock repositories with sample data
-- ✅ Router with auth/role guards; Splash, Welcome/Role, Owner shell (Home · Properties · Payments · More), Tenant shell (Home · Payments · Reports · More)
-- ✅ 5 widget tests + `flutter analyze` clean + debug APK builds & runs on the Huawei Nova 7i
-- ⏳ Next: real auth/onboarding screens, full Owner/Tenant feature screens, then Supabase backend integration, email/push notifications, QA and release APK on GitHub Releases
+- ✅ Router with auth/role/onboarding/enrollment guards; Splash, Welcome/Role, Owner shell (Home · Properties · Payments · More), Tenant shell (Home · Payments · Reports · More)
+- ✅ **Auth & onboarding flows (mock):** Login with demo quick access, Forgot Password OTP UI, Owner/Tenant registration with password policy checklist, profile setup, Owner onboarding wizard (first property & room creation), Tenant invitation code → enrollment request → pending-verification screen
+- ✅ 10 tests (7 widget + 3 repository) passing, `flutter analyze` clean, debug APK builds & runs on the Huawei Nova 7i
+- ⏳ Next: Owner & Tenant feature screens (properties/rooms/occupancy groups, payments, incidents, room conditions, move-out), notifications center; then Supabase backend integration, email/push notifications, QA and release APK on GitHub Releases
 
 Reference documents (concept paper and installation guide) are in [`docs/reference/`](docs/reference/).
 

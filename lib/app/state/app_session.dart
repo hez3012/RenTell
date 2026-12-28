@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/tenant_enrollment.dart';
 import '../../data/models/user_profile.dart';
 import '../../data/repositories/auth_repository.dart';
 
-/// Holds the current signed-in profile and orchestrates auth state changes.
+/// Holds the current signed-in profile, mock registration draft, tenant
+/// invitation preview, and enrollment state.
 class AppSession extends ChangeNotifier {
   AppSession({required this.authRepository});
 
@@ -11,30 +13,160 @@ class AppSession extends ChangeNotifier {
 
   UserProfile? _profile;
   bool _initializing = true;
+  TenantEnrollmentInfo? _enrollment;
+  InvitationPreview? _invitationPreview;
+
+  AppRole? _draftRole;
+  String? _draftEmail;
+  String? _draftPassword;
 
   UserProfile? get profile => _profile;
   bool get initializing => _initializing;
   bool get isAuthenticated => _profile != null;
+  TenantEnrollmentInfo? get enrollment => _enrollment;
+  InvitationPreview? get invitationPreview => _invitationPreview;
+  AppRole? get draftRole => _draftRole;
+  String? get draftEmail => _draftEmail;
+  String? get draftPassword => _draftPassword;
 
   Future<void> bootstrap() async {
     _initializing = true;
     notifyListeners();
     try {
-      _profile = await authRepository.restoreSession();
+      final AuthResult? restored = await authRepository.restoreSession();
+      _profile = restored?.profile;
+      _enrollment = restored?.enrollment;
     } finally {
       _initializing = false;
       notifyListeners();
     }
   }
 
+  Future<void> login({required String email, required String password}) async {
+    final AuthResult result = await authRepository.login(
+      email: email,
+      password: password,
+    );
+    _profile = result.profile;
+    _enrollment = result.enrollment;
+    notifyListeners();
+  }
+
   Future<void> signInDemo(AppRole role) async {
-    _profile = await authRepository.signInDemo(role);
+    final AuthResult result = await authRepository.signInDemo(role);
+    _profile = result.profile;
+    _enrollment = result.enrollment;
+    notifyListeners();
+  }
+
+  // ---- Registration draft (mock) ----
+
+  String mockEmailForRole(AppRole role) =>
+      role == AppRole.owner ? 'owner.reg@gmail.com' : 'tenant.reg@gmail.com';
+
+  void startRegistration(AppRole role) {
+    _draftRole = role;
+    _draftEmail = mockEmailForRole(role);
+    _draftPassword = null;
+    notifyListeners();
+  }
+
+  void setDraftPassword(String password) {
+    _draftPassword = password;
+  }
+
+  void cancelRegistration() {
+    _draftRole = null;
+    _draftEmail = null;
+    _draftPassword = null;
+  }
+
+  Future<void> completeRegistration({
+    required String displayName,
+    required String contactNumber,
+  }) async {
+    final AppRole role = _draftRole!;
+    final AuthResult result = await authRepository.register(
+      role: role,
+      email: _draftEmail!,
+      password: _draftPassword!,
+      displayName: displayName,
+      contactNumber: contactNumber,
+    );
+    _profile = result.profile;
+    _enrollment = result.enrollment;
+    cancelRegistration();
+    notifyListeners();
+  }
+
+  // ---- Owner onboarding ----
+
+  Future<void> saveOnboardingStep(String step) async {
+    final UserProfile? current = _profile;
+    if (current == null) return;
+    _profile = await authRepository.updateProfile(
+      current.copyWith(onboardingStep: step),
+    );
+    notifyListeners();
+  }
+
+  Future<void> completeOwnerOnboarding() async {
+    final UserProfile? current = _profile;
+    if (current == null) return;
+    _profile = await authRepository.updateProfile(
+      current.copyWith(
+        onboardingStep: 'done',
+        onboardingCompletedAt: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+  }
+
+  // ---- Tenant invitation / enrollment (mock) ----
+
+  Future<InvitationPreview?> validateInvitationCode(String code) async {
+    final InvitationPreview? preview = await authRepository
+        .validateInvitationCode(code);
+    _invitationPreview = preview;
+    notifyListeners();
+    return preview;
+  }
+
+  void clearInvitationPreview() {
+    _invitationPreview = null;
+    notifyListeners();
+  }
+
+  Future<void> submitEnrollment({
+    required String displayName,
+    required String contactNumber,
+    String? message,
+  }) async {
+    final UserProfile? current = _profile;
+    final InvitationPreview? preview = _invitationPreview;
+    if (current == null || preview == null) {
+      throw const AuthException('Invitation is no longer valid.');
+    }
+    final AuthResult result = await authRepository.submitTenantEnrollment(
+      profile: current.copyWith(
+        displayName: displayName,
+        contactNumber: contactNumber,
+      ),
+      preview: preview,
+      message: message,
+    );
+    _profile = result.profile;
+    _enrollment = result.enrollment;
+    _invitationPreview = null;
     notifyListeners();
   }
 
   Future<void> signOut() async {
     await authRepository.signOut();
     _profile = null;
+    _enrollment = null;
+    _invitationPreview = null;
+    cancelRegistration();
     notifyListeners();
   }
 }

@@ -1,37 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../app/state/app_session.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/brand_hero.dart';
 import '../../core/widgets/rentell_logo.dart';
-import '../../data/models/user_profile.dart';
 
-class WelcomeScreen extends StatefulWidget {
+class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
-
-  @override
-  State<WelcomeScreen> createState() => _WelcomeScreenState();
-}
-
-class _WelcomeScreenState extends State<WelcomeScreen> {
-  AppRole? _loadingRole;
-
-  Future<void> _continueAs(AppRole role) async {
-    if (_loadingRole != null) return;
-    setState(() => _loadingRole = role);
-    try {
-      await context.read<AppSession>().signInDemo(role);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingRole = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not start the demo. Try again.')),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +63,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   ),
                   const SizedBox(height: 34),
                   Text(
-                    'CONTINUE AS',
+                    'GET STARTED AS',
                     style: TextStyle(
                       fontFamily: AppTypography.family,
                       fontSize: 11,
@@ -96,35 +73,63 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _RoleOptionCard(
+                  RoleOptionCard(
                     title: 'Owner',
                     subtitle: 'Manage properties, rooms, payments, and tenant records.',
                     icon: Icons.home_work_outlined,
-                    isLoading: _loadingRole == AppRole.owner,
-                    onTap: _loadingRole == null
-                        ? () => _continueAs(AppRole.owner)
-                        : null,
+                    onTap: () => context.push('/register/owner'),
                   ),
                   const SizedBox(height: 12),
-                  _RoleOptionCard(
+                  RoleOptionCard(
                     title: 'Tenant',
                     subtitle: 'View your shared ledger, report concerns, and acknowledge room conditions.',
                     icon: Icons.meeting_room_outlined,
-                    isLoading: _loadingRole == AppRole.tenant,
-                    onTap: _loadingRole == null
-                        ? () => _continueAs(AppRole.tenant)
-                        : null,
+                    onTap: () => context.push('/register/tenant'),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
+                  Center(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          'Already have an account?',
+                          style: TextStyle(
+                            fontFamily: AppTypography.family,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.limeCream.withValues(alpha: 0.72),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/login'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.limeNeon,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: const Size(0, 36),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Log in',
+                            style: TextStyle(
+                              fontFamily: AppTypography.family,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Center(
                     child: Text(
-                      'Demo preview — full sign-in and onboarding flows come next.',
+                      'Mock preview — real Google sign-in connects in the backend phase.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: AppTypography.family,
-                        fontSize: 11.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.limeCream.withValues(alpha: 0.55),
+                        color: AppColors.limeCream.withValues(alpha: 0.5),
                       ),
                     ),
                   ),
@@ -138,19 +143,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-class _RoleOptionCard extends StatelessWidget {
-  const _RoleOptionCard({
+class RoleOptionCard extends StatelessWidget {
+  const RoleOptionCard({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.isLoading,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
-  final bool isLoading;
   final VoidCallback? onTap;
 
   @override
@@ -209,21 +213,11 @@ class _RoleOptionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              if (isLoading)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: AppColors.limeNeon,
-                  ),
-                )
-              else
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  color: AppColors.limeSoft,
-                  size: 22,
-                ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                color: AppColors.limeSoft,
+                size: 22,
+              ),
             ],
           ),
         ),
