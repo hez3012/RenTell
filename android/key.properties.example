@@ -1,0 +1,5 @@
+# Copy to android/key.properties (ignored by Git) and fill your own release keystore values.
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=rentell
+storeFile=C:/path/to/your/rentell-release.jks

@@ -9,7 +9,7 @@ A Flutter mobile application for Android and iOS that helps boarding house owner
 
 ## Try RenTell
 
-- **Fastest (no setup):** download the latest APK from [GitHub Releases](https://github.com/hez3012/RenTell/releases). Release builds will be attached there once app milestones are available. *(The project is currently in planning/early development, so no APK is published yet.)*
+- **Fastest (no setup):** download the signed Android APK from [GitHub Releases](https://github.com/hez3012/RenTell/releases/latest) (v1.0.0).
 - **Clone and run from source:** follow [SETUP.md](SETUP.md).
 
 ## Problem
@@ -62,7 +62,8 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 - ✅ **Phase 7A — live password recovery + scheduled DB jobs:** Gmail SMTP + `{{ .Token }}` template + 900s OTP configured in Supabase; live Forgot Password UI (`resetPasswordForEmail` → `verifyOtp(recovery)` → `updateUser` → global sign-out) with generic responses; pg_cron jobs active for billing-period generation, move-out expiry/completion (5 min), payment D-3/due/overdue reminders (09:00 PHT; combined totals, idempotent `notification_logs`) and room-condition D+3/D+7 reminders; reminder job smoke test passed (rolled back)
 - ✅ **Phase 7B — email delivery worker:** Gmail secrets set on Supabase Edge Functions; `notification-worker` deployed (nodemailer + Gmail SMTP) reading pending `notification_logs`; DB trigger queues tenant payment due/overdue emails and move-out status emails, with subject/body/attempt/error tracking; `pg_cron` + `pg_net` job `rentell-email-worker` runs every 5 minutes. Verified live: test email processed/sent to the registered account (`processed:1, sent:1, failed:0`).
 - ✅ **Phase 7C — on-device local notifications (Huawei/no-GMS path):** `LocalNotificationService` (`flutter_local_notifications` + `timezone` Asia/Manila) initialized in live mode with Android `POST_NOTIFICATIONS`/boot receivers and reminder channel; `NotificationSyncService` resyncs per tenant sign-in/restore: payment due-date + 7-day overdue 09:00 PHT banners, room-condition D+3/D+7 (Designated Tenant), approved move-out schedule reminder 1 day before; generic lock-screen-safe copy and deep-link payloads; clears schedules on sign out / Owner mode
-- ⏳ Next: Phase 8 QA/testing (workflow + RLS/security + timezone + device checks) then Phase 9 signed release APK on GitHub Releases; FCM remote push deferred until Firebase project exists
+- ✅ **Phase 8 QA:** analyze clean, 39 mock-mode tests pass, full backend workflow + reminder smoke tests pass, live APK smoke tests pass; checklist in `RenTell-Docs/docs/implementation/QA_CHECKLIST.md`
+- ✅ **Phase 9 release v1.0.0:** signed Android release APK built with the project release keystore (outside Git), verified live on Huawei Nova 7i, and attached to GitHub Releases; release signing config uses local ignored `android/key.properties` (template in `android/key.properties.example`). FCM remote push and production Supabase project remain deferred
 
 Reference documents (concept paper and installation guide) are in [`docs/reference/`](docs/reference/).
 
