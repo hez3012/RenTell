@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../app/state/app_session.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/validators.dart';
@@ -117,6 +119,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.read<AppSession>().demoMode) {
+      return AuthScaffold(
+        title: 'Forgot password',
+        onBack: () => context.go('/login'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Password recovery by email OTP will be enabled once the RenTell Gmail SMTP sender is configured (Phase 7). For now, sign in with your RenTell password or contact your Owner/admin for account help.',
+              style: AppTypography.bodyLarge.copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            AppButton(
+              label: 'Back to login',
+              expand: true,
+              onPressed: () => context.go('/login'),
+            ),
+          ],
+        ),
+      );
+    }
     final bool stepOne = _step == 1;
     return AuthScaffold(
       title: stepOne ? 'Enter your code' : 'Forgot password',

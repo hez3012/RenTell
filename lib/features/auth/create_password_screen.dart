@@ -9,6 +9,7 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../data/models/user_profile.dart';
+import '../../data/repositories/auth_repository.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/password_checklist.dart';
 
@@ -23,6 +24,8 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
   PasswordRules _rules = PasswordRules.evaluate('', '');
+  bool _submitting = false;
+  String? _errorText;
 
   @override
   void dispose() {
@@ -31,10 +34,28 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
     super.dispose();
   }
 
-  void _submit(String email) {
+  Future<void> _submit(String email) async {
     FocusScope.of(context).unfocus();
-    context.read<AppSession>().setDraftPassword(_passwordController.text);
-    context.push('/register/profile');
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    try {
+      await context.read<AppSession>().prepareRegistrationPassword(
+        _passwordController.text,
+      );
+      if (!mounted) return;
+      context.push('/register/profile');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorText = error is AuthException
+            ? error.message
+            : 'Could not save your password. Please try again.';
+      });
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -129,11 +150,18 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                 : null,
             onChanged: (_) => setState(() {}),
           ),
+          if (_errorText != null) ...<Widget>[
+            const SizedBox(height: 12),
+            InlineError(message: _errorText!),
+          ],
           const SizedBox(height: 20),
           AppButton(
             label: 'Continue',
             expand: true,
-            onPressed: canContinue ? () => _submit(email) : null,
+            isLoading: _submitting,
+            onPressed: canContinue && !_submitting
+                ? () => _submit(email)
+                : null,
           ),
           const SizedBox(height: 10),
           Text(

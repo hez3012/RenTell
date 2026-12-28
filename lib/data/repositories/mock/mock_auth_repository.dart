@@ -323,6 +323,22 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Stream<void> get authStateChanges => const Stream<void>.empty();
+
+  @override
+  Future<void> beginGoogleOAuth() async {}
+
+  @override
+  Future<String?> pendingAuthEmail() async {
+    final String? email = _currentEmail;
+    if (email == null) return null;
+    return _accounts[email]?.profile.email;
+  }
+
+  @override
+  Future<void> prepareRegistrationPassword(String password) async {}
+
+  @override
   Future<void> signOut() async {
     _currentEmail = null;
   }

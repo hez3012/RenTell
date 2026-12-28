@@ -320,6 +320,9 @@ String? _redirect(AppSession session, String location) {
       if (session.draftPassword == null) return '/register/password';
       return null;
     }
+    if (session.draftRole != null && session.draftEmail != null) {
+      return '/register/password';
+    }
     return '/welcome';
   }
 

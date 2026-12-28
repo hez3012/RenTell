@@ -143,73 +143,75 @@ class _LoginScreenState extends State<LoginScreen> {
             isLoading: _loading,
             onPressed: _loading ? null : _submit,
           ),
-          const SizedBox(height: 24),
-          Row(
-            children: <Widget>[
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  'DEMO QUICK ACCESS',
-                  style: TextStyle(
-                    fontFamily: AppTypography.family,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                    color: AppColors.textSecondary.withValues(alpha: 0.9),
-                  ),
-                ),
-              ),
-              const Expanded(child: Divider()),
-            ],
-          ),
-          const SizedBox(height: 14),
-          AppCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (context.read<AppSession>().demoMode) ...[
+            const SizedBox(height: 24),
+            Row(
               children: <Widget>[
-                Text(
-                  'Mock accounts for this preview',
-                  style: AppTypography.title.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'DEMO QUICK ACCESS',
+                    style: TextStyle(
+                      fontFamily: AppTypography.family,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: AppColors.textSecondary.withValues(alpha: 0.9),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Owner: nena.reyes@gmail.com\n'
-                  'Tenant: mika.santos@gmail.com\n'
-                  'Password: Rentell123!',
-                  style: AppTypography.bodySmall.copyWith(height: 1.5),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: AppButton(
-                        label: 'Owner demo',
-                        variant: AppButtonVariant.secondary,
-                        onPressed: busy || _loading
-                            ? null
-                            : () => _demo(AppRole.owner),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppButton(
-                        label: 'Tenant demo',
-                        variant: AppButtonVariant.secondary,
-                        onPressed: busy || _loading
-                            ? null
-                            : () => _demo(AppRole.tenant),
-                      ),
-                    ),
-                  ],
-                ),
+                const Expanded(child: Divider()),
               ],
             ),
-          ),
+            const SizedBox(height: 14),
+            AppCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Mock accounts for this preview',
+                    style: AppTypography.title.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Owner: nena.reyes@gmail.com\n'
+                    'Tenant: mika.santos@gmail.com\n'
+                    'Password: Rentell123!',
+                    style: AppTypography.bodySmall.copyWith(height: 1.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: AppButton(
+                          label: 'Owner demo',
+                          variant: AppButtonVariant.secondary,
+                          onPressed: busy || _loading
+                              ? null
+                              : () => _demo(AppRole.owner),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppButton(
+                          label: 'Tenant demo',
+                          variant: AppButtonVariant.secondary,
+                          onPressed: busy || _loading
+                              ? null
+                              : () => _demo(AppRole.tenant),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Center(
             child: Wrap(

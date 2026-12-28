@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/tenant_enrollment.dart';
@@ -7,9 +9,15 @@ import '../../data/repositories/auth_repository.dart';
 /// Holds the current signed-in profile, mock registration draft, tenant
 /// invitation preview, and enrollment state.
 class AppSession extends ChangeNotifier {
-  AppSession({required this.authRepository});
+  AppSession({required this.authRepository, this.demoMode = true}) {
+    _authSubscription = authRepository.authStateChanges.listen(
+      (_) => _handleExternalAuth(),
+    );
+  }
 
   final AuthRepository authRepository;
+  final bool demoMode;
+  StreamSubscription<void>? _authSubscription;
 
   UserProfile? _profile;
   bool _initializing = true;
@@ -56,6 +64,46 @@ class AppSession extends ChangeNotifier {
     final AuthResult result = await authRepository.signInDemo(role);
     _profile = result.profile;
     _enrollment = result.enrollment;
+    notifyListeners();
+  }
+
+  Future<void> _handleExternalAuth() async {
+    if (_profile != null || _draftRole == null) return;
+    final String? email = await authRepository.pendingAuthEmail();
+    if (email == null || _profile != null) return;
+    if (_draftEmail != email) {
+      _draftEmail = email;
+      notifyListeners();
+    }
+  }
+
+  /// Starts the live Google OAuth browser flow and remembers the chosen role
+  /// until the deep-link callback establishes the Auth session.
+  Future<void> startGoogleOAuth(AppRole role) async {
+    _draftRole = role;
+    _draftEmail = null;
+    _draftPassword = null;
+    notifyListeners();
+    try {
+      await authRepository.beginGoogleOAuth();
+      // If a previous Google session still exists without a RenTell profile,
+      // reuse it so the registration steps can continue immediately.
+      final String? existingEmail = await authRepository.pendingAuthEmail();
+      if (existingEmail != null && _profile == null && _draftRole == role) {
+        _draftEmail = existingEmail;
+        notifyListeners();
+      }
+    } catch (_) {
+      _draftRole = null;
+      _draftEmail = null;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> prepareRegistrationPassword(String password) async {
+    await authRepository.prepareRegistrationPassword(password);
+    _draftPassword = password;
     notifyListeners();
   }
 
@@ -182,5 +230,11 @@ class AppSession extends ChangeNotifier {
     _invitationPreview = null;
     cancelRegistration();
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }

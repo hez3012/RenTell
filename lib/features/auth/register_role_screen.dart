@@ -8,16 +8,44 @@ import '../../core/theme/app_typography.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../data/models/user_profile.dart';
+import '../../data/repositories/auth_repository.dart';
 import 'widgets/auth_scaffold.dart';
 
-class RegisterRoleScreen extends StatelessWidget {
+class RegisterRoleScreen extends StatefulWidget {
   const RegisterRoleScreen({super.key, required this.role});
 
   final AppRole role;
 
+  @override
+  State<RegisterRoleScreen> createState() => _RegisterRoleScreenState();
+}
+
+class _RegisterRoleScreenState extends State<RegisterRoleScreen> {
+  bool _waitingForGoogle = false;
+  bool _navigated = false;
+  String? _errorText;
+
   Future<void> _continueWithGoogle(BuildContext context) async {
     final AppSession session = context.read<AppSession>();
-    final String email = session.mockEmailForRole(role);
+    if (!session.demoMode) {
+      setState(() {
+        _waitingForGoogle = true;
+        _errorText = null;
+      });
+      try {
+        await session.startGoogleOAuth(widget.role);
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _waitingForGoogle = false;
+          _errorText = error is AuthException
+              ? error.message
+              : 'Could not start Google sign-in. Please try again.';
+        });
+      }
+      return;
+    }
+    final String email = session.mockEmailForRole(widget.role);
     final bool? confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -26,18 +54,32 @@ class RegisterRoleScreen extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (BuildContext sheetContext) =>
-          _MockGoogleSheet(email: email, role: role),
+          _MockGoogleSheet(email: email, role: widget.role),
     );
     if (confirmed == true && context.mounted) {
-      session.startRegistration(role);
+      session.startRegistration(widget.role);
       context.push('/register/password');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppRole role = widget.role;
     final bool isOwner = role == AppRole.owner;
-    final String email = context.read<AppSession>().mockEmailForRole(role);
+    final AppSession session = context.watch<AppSession>();
+    final bool liveMode = !session.demoMode;
+    if (liveMode &&
+        _waitingForGoogle &&
+        session.draftRole == role &&
+        session.draftEmail != null &&
+        !_navigated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _navigated) return;
+        _navigated = true;
+        _waitingForGoogle = false;
+        context.push('/register/password');
+      });
+    }
 
     return AuthScaffold(
       onBack: () => context.canPop() ? context.pop() : context.go('/welcome'),
@@ -97,13 +139,29 @@ class RegisterRoleScreen extends StatelessWidget {
             label: 'Continue with Google',
             icon: Icons.g_mobiledata_rounded,
             expand: true,
-            onPressed: () => _continueWithGoogle(context),
+            isLoading: liveMode && _waitingForGoogle,
+            onPressed: liveMode && _waitingForGoogle
+                ? null
+                : () => _continueWithGoogle(context),
           ),
           const SizedBox(height: 10),
-          Text(
-            'Mock Google account for this preview: $email',
-            style: AppTypography.bodySmall,
-          ),
+          if (liveMode) ...<Widget>[
+            Text(
+              _waitingForGoogle
+                  ? 'Complete Google sign-in in the browser, then return here. This continues automatically.'
+                  : 'You will be taken to Google in your browser to choose your account.',
+              style: AppTypography.bodySmall.copyWith(height: 1.45),
+            ),
+            if (_errorText != null) ...<Widget>[
+              const SizedBox(height: 10),
+              InlineError(message: _errorText!),
+            ],
+          ] else ...<Widget>[
+            Text(
+              'Mock Google account for this preview: ${session.mockEmailForRole(role)}',
+              style: AppTypography.bodySmall,
+            ),
+          ],
           const SizedBox(height: 24),
           Center(
             child: Wrap(
@@ -133,11 +191,13 @@ class RegisterRoleScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          Text(
-            'Real Google sign-in will use the Supabase OAuth browser flow once the backend phase is connected.',
-            style: AppTypography.bodySmall.copyWith(height: 1.45),
-          ),
+          if (!liveMode) ...<Widget>[
+            const SizedBox(height: 18),
+            Text(
+              'Mock preview mode — real Google sign-in runs through the Supabase OAuth browser flow.',
+              style: AppTypography.bodySmall.copyWith(height: 1.45),
+            ),
+          ],
         ],
       ),
     );

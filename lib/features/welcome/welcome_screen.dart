@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../app/state/app_session.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/brand_hero.dart';
@@ -123,7 +125,9 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Center(
                     child: Text(
-                      'Mock preview — real Google sign-in connects in the backend phase.',
+                      context.read<AppSession>().demoMode
+                          ? 'Mock preview - real Google sign-in connects in the backend phase.'
+                          : 'Secure sign-in with Google and your RenTell password.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: AppTypography.family,
