@@ -35,6 +35,12 @@ abstract class AuthRepository {
   /// completion. Mock mode simply stores it in the session draft.
   Future<void> prepareRegistrationPassword(String password);
 
+  /// Persists the role chosen before an external OAuth registration flow so
+  /// the flow can resume after Android recreates the app on callback.
+  Future<void> setPendingOAuthRole(AppRole? role);
+
+  Future<AppRole?> getPendingOAuthRole();
+
   /// Starts the email OTP password recovery flow (generic response).
   Future<void> requestPasswordReset(String email);
 

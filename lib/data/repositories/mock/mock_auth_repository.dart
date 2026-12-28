@@ -339,6 +339,12 @@ class MockAuthRepository implements AuthRepository {
   Future<void> prepareRegistrationPassword(String password) async {}
 
   @override
+  Future<void> setPendingOAuthRole(AppRole? role) async {}
+
+  @override
+  Future<AppRole?> getPendingOAuthRole() async => null;
+
+  @override
   Future<void> requestPasswordReset(String email) async {}
 
   @override

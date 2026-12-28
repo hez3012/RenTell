@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 import 'package:supabase_flutter/supabase_flutter.dart'
     as sb
@@ -16,6 +17,26 @@ class SupabaseAuthRepository implements AuthRepository {
 
   final SupabaseClient _client;
   String? _pendingInvitationCode;
+  static const String _pendingOAuthRoleKey = 'rentell.pending_oauth_role';
+
+  @override
+  Future<void> setPendingOAuthRole(AppRole? role) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (role == null) {
+      await prefs.remove(_pendingOAuthRoleKey);
+    } else {
+      await prefs.setString(_pendingOAuthRoleKey, role.name);
+    }
+  }
+
+  @override
+  Future<AppRole?> getPendingOAuthRole() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? value = prefs.getString(_pendingOAuthRoleKey);
+    if (value == 'tenant') return AppRole.tenant;
+    if (value == 'owner') return AppRole.owner;
+    return null;
+  }
 
   @override
   Stream<void> get authStateChanges => _client.auth.onAuthStateChange
@@ -157,6 +178,7 @@ class SupabaseAuthRepository implements AuthRepository {
         },
       );
       final UserProfile profile = profileFromMap(mapOf(raw));
+      await setPendingOAuthRole(null);
       return await _resultFor(profile);
     } on PostgrestException catch (error) {
       throw AuthException(error.message);
@@ -275,6 +297,7 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     _pendingInvitationCode = null;
+    await setPendingOAuthRole(null);
     await _client.auth.signOut();
   }
 }

@@ -44,6 +44,22 @@ class AppSession extends ChangeNotifier {
       final AuthResult? restored = await authRepository.restoreSession();
       _profile = restored?.profile;
       _enrollment = restored?.enrollment;
+      if (_profile == null) {
+        // Cold start on an OAuth return deep link: restore the role chosen
+        // before the browser opened and continue registration.
+        final String? pendingEmail = await authRepository.pendingAuthEmail();
+        if (pendingEmail != null) {
+          final AppRole? pendingRole = await authRepository
+              .getPendingOAuthRole();
+          if (pendingRole != null) {
+            _draftRole = pendingRole;
+            _draftEmail = pendingEmail;
+            _draftPassword = null;
+          }
+        }
+      } else {
+        await authRepository.setPendingOAuthRole(null);
+      }
     } finally {
       _initializing = false;
       notifyListeners();
@@ -68,11 +84,16 @@ class AppSession extends ChangeNotifier {
   }
 
   Future<void> _handleExternalAuth() async {
-    if (_profile != null || _draftRole == null) return;
+    if (_profile != null) return;
+    AppRole? role = _draftRole;
+    role ??= await authRepository.getPendingOAuthRole();
+    if (role == null) return;
     final String? email = await authRepository.pendingAuthEmail();
     if (email == null || _profile != null) return;
-    if (_draftEmail != email) {
+    if (_draftRole != role || _draftEmail != email) {
+      _draftRole = role;
       _draftEmail = email;
+      _draftPassword = null;
       notifyListeners();
     }
   }
@@ -80,6 +101,7 @@ class AppSession extends ChangeNotifier {
   /// Starts the live Google OAuth browser flow and remembers the chosen role
   /// until the deep-link callback establishes the Auth session.
   Future<void> startGoogleOAuth(AppRole role) async {
+    await authRepository.setPendingOAuthRole(role);
     _draftRole = role;
     _draftEmail = null;
     _draftPassword = null;
@@ -94,6 +116,7 @@ class AppSession extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {
+      await authRepository.setPendingOAuthRole(null);
       _draftRole = null;
       _draftEmail = null;
       notifyListeners();
@@ -127,6 +150,7 @@ class AppSession extends ChangeNotifier {
     _draftRole = null;
     _draftEmail = null;
     _draftPassword = null;
+    unawaited(authRepository.setPendingOAuthRole(null));
   }
 
   Future<void> completeRegistration({

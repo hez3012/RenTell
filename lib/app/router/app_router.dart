@@ -306,6 +306,16 @@ String? _redirect(AppSession session, String location) {
     if (location == '/splash') return '/welcome';
     if (publicRoutes.contains(location)) return null;
 
+    // A pending OAuth/registration draft must win over the role-selection
+    // route so the callback resumes on the password step (even after cold start).
+    if (session.draftRole != null && session.draftEmail != null) {
+      if (location == '/register/password') return null;
+      if (location == '/register/profile') {
+        return session.draftPassword == null ? '/register/password' : null;
+      }
+      return '/register/password';
+    }
+
     final bool isRoleRoute =
         location.startsWith('/register/') &&
         location != '/register/password' &&
@@ -319,9 +329,6 @@ String? _redirect(AppSession session, String location) {
       if (session.draftRole == null) return '/welcome';
       if (session.draftPassword == null) return '/register/password';
       return null;
-    }
-    if (session.draftRole != null && session.draftEmail != null) {
-      return '/register/password';
     }
     return '/welcome';
   }
