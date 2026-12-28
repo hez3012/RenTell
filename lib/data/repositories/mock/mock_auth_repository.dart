@@ -38,6 +38,10 @@ class MockAuthRepository implements AuthRepository {
       profile: _db.tenantProfile,
       password: demoPassword,
     );
+    _accounts[_key(_db.additionalTenantProfile.email)] = _MockAccount(
+      profile: _db.additionalTenantProfile,
+      password: demoPassword,
+    );
   }
 
   String _key(String email) => email.trim().toLowerCase();

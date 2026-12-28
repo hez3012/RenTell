@@ -19,13 +19,11 @@ class TenantMoreTab extends StatelessWidget {
     required this.profile,
     required this.unreadCount,
     required this.onBell,
-    required this.onSoon,
   });
 
   final UserProfile profile;
   final int unreadCount;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   Widget build(BuildContext context) {
@@ -108,14 +106,14 @@ class TenantMoreTab extends StatelessWidget {
                         icon: Icons.fact_check_outlined,
                         title: 'Room condition',
                         subtitle: 'Initial record and acknowledgment',
-                        onTap: () => onSoon('Room condition'),
+                        onTap: () => context.push('/tenant/room-condition'),
                       ),
                       const Divider(height: 1),
                       MoreTile(
                         icon: Icons.logout_rounded,
                         title: 'Move-out requests',
                         subtitle: 'Submit, withdraw, or track a request',
-                        onTap: () => onSoon('Move-out requests'),
+                        onTap: () => context.push('/tenant/move-out'),
                       ),
                       const Divider(height: 1),
                       MoreTile(

@@ -17,4 +17,12 @@ abstract class RoomConditionRepository {
   });
 
   Future<RoomConditionRecord> publishRecord(String recordId);
+
+  /// Designated Tenant acknowledges a published record. [tenantProfileId]
+  /// must belong to an active Designated Tenant of the record's group.
+  Future<RoomConditionRecord> acknowledgeRecord({
+    required String recordId,
+    required String tenantProfileId,
+    String? note,
+  });
 }

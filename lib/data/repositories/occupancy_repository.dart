@@ -64,4 +64,34 @@ abstract class OccupancyRepository {
     required String leavingMemberId,
     required String newDesignatedMemberId,
   });
+
+  // ---- Tenant move-out requests ----
+
+  Future<List<MoveOutRequest>> getMoveOutRequestsForTenant({
+    required String groupId,
+    required String tenantProfileId,
+  });
+
+  Future<MoveOutRequest> submitMoveOutRequest({
+    required String groupId,
+    required String tenantProfileId,
+    required DateTime requestedDepartureAt,
+    String? reasonOption,
+    String? otherReason,
+    String? message,
+  });
+
+  Future<MoveOutRequest> withdrawMoveOutRequest(
+    String requestId, {
+    required String tenantProfileId,
+  });
+
+  Future<MoveOutRequest> acknowledgeMoveOutSchedule(
+    String requestId, {
+    required String tenantProfileId,
+  });
+
+  Future<List<MoveOutHistoryEntry>> getMoveOutHistoryForRequest(
+    String requestId,
+  );
 }

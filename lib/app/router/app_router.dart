@@ -30,9 +30,16 @@ import '../../features/owner/rooms/room_detail_screen.dart';
 import '../../features/owner/rooms/room_form_screen.dart';
 import '../../features/profile/profile_settings_screen.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/tenant/move_out/tenant_move_out_detail_screen.dart';
+import '../../features/tenant/move_out/tenant_move_out_form_screen.dart';
+import '../../features/tenant/move_out/tenant_move_out_screen.dart';
 import '../../features/tenant/onboarding/tenant_enrollment_info_screen.dart';
 import '../../features/tenant/onboarding/tenant_enrollment_status_screen.dart';
 import '../../features/tenant/onboarding/tenant_join_screen.dart';
+import '../../features/tenant/payments/tenant_period_detail_screen.dart';
+import '../../features/tenant/reports/tenant_create_incident_screen.dart';
+import '../../features/tenant/reports/tenant_incident_detail_screen.dart';
+import '../../features/tenant/room_condition/tenant_room_condition_screen.dart';
 import '../../features/tenant/tenant_shell.dart';
 import '../../features/welcome/welcome_screen.dart';
 import '../state/app_session.dart';
@@ -233,6 +240,47 @@ GoRouter createAppRouter(AppSession session) {
             const TenantEnrollmentStatusScreen(),
       ),
       GoRoute(
+        path: '/tenant/payments/:periodId',
+        builder: (BuildContext context, GoRouterState state) =>
+            TenantPeriodDetailScreen(
+              periodId: state.pathParameters['periodId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/tenant/incidents/new',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantCreateIncidentScreen(),
+      ),
+      GoRoute(
+        path: '/tenant/incidents/:incidentId',
+        builder: (BuildContext context, GoRouterState state) =>
+            TenantIncidentDetailScreen(
+              incidentId: state.pathParameters['incidentId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/tenant/room-condition',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantRoomConditionScreen(),
+      ),
+      GoRoute(
+        path: '/tenant/move-out/new',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantMoveOutFormScreen(),
+      ),
+      GoRoute(
+        path: '/tenant/move-out/:requestId',
+        builder: (BuildContext context, GoRouterState state) =>
+            TenantMoveOutDetailScreen(
+              requestId: state.pathParameters['requestId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/tenant/move-out',
+        builder: (BuildContext context, GoRouterState state) =>
+            const TenantMoveOutScreen(),
+      ),
+      GoRoute(
         path: '/tenant',
         builder: (BuildContext context, GoRouterState state) =>
             const TenantShell(),
@@ -294,11 +342,15 @@ String? _redirect(AppSession session, String location) {
 
   // Active tenant (demo tenant or approved enrollment).
   if (profile.onboardingCompleted && enrollment == null) {
-    if (location == '/tenant' ||
+    final bool tenantAppRoute =
+        location == '/tenant' ||
         location == '/notifications' ||
-        location == '/profile') {
-      return null;
-    }
+        location == '/profile' ||
+        location.startsWith('/tenant/payments/') ||
+        location.startsWith('/tenant/incidents') ||
+        location == '/tenant/room-condition' ||
+        location.startsWith('/tenant/move-out');
+    if (tenantAppRoute) return null;
     return '/tenant';
   }
 

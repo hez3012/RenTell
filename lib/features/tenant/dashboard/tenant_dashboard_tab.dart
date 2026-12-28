@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -13,7 +14,9 @@ import '../../../core/widgets/notification_tile.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../data/models/app_notification.dart';
 import '../../../data/models/billing.dart';
+import '../../../data/models/move_out_request.dart';
 import '../../../data/models/occupancy_group.dart';
+import '../../../data/models/occupancy_member.dart';
 import '../../../data/models/room_condition.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../data/repositories/billing_repository.dart';
@@ -26,13 +29,13 @@ class TenantDashboardTab extends StatefulWidget {
     required this.profile,
     required this.notifications,
     required this.onBell,
-    required this.onSoon,
+    required this.onSelectTab,
   });
 
   final UserProfile profile;
   final List<AppNotification> notifications;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
+  final ValueChanged<int> onSelectTab;
 
   @override
   State<TenantDashboardTab> createState() => _TenantDashboardTabState();
@@ -41,17 +44,21 @@ class TenantDashboardTab extends StatefulWidget {
 class _TenantHomeData {
   const _TenantHomeData({
     required this.group,
+    required this.membership,
     required this.periods,
     required this.condition,
+    required this.requests,
   });
 
   final OccupancyGroup? group;
+  final OccupancyMember? membership;
   final List<BillingPeriod> periods;
   final RoomConditionRecord? condition;
+  final List<MoveOutRequest> requests;
 }
 
 class _TenantDashboardTabState extends State<TenantDashboardTab> {
-  late final Future<_TenantHomeData> _future;
+  late Future<_TenantHomeData> _future;
 
   @override
   void initState() {
@@ -60,9 +67,11 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
   }
 
   Future<_TenantHomeData> _load() async {
-    final occupancyRepo = context.read<OccupancyRepository>();
-    final billingRepo = context.read<BillingRepository>();
-    final conditionRepo = context.read<RoomConditionRepository>();
+    final OccupancyRepository occupancyRepo = context
+        .read<OccupancyRepository>();
+    final BillingRepository billingRepo = context.read<BillingRepository>();
+    final RoomConditionRepository conditionRepo = context
+        .read<RoomConditionRepository>();
 
     final OccupancyGroup? group = await occupancyRepo.getActiveGroupForTenant(
       widget.profile.id,
@@ -70,20 +79,71 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
     if (group == null) {
       return const _TenantHomeData(
         group: null,
+        membership: null,
         periods: <BillingPeriod>[],
         condition: null,
+        requests: <MoveOutRequest>[],
       );
+    }
+    final List<OccupancyMember> members = await occupancyRepo
+        .getMembersForGroup(group.id);
+    OccupancyMember? membership;
+    for (final OccupancyMember member in members) {
+      if (member.tenantProfileId == widget.profile.id && member.isActive) {
+        membership = member;
+        break;
+      }
     }
     final List<BillingPeriod> periods = await billingRepo.getPeriodsForGroup(
       group.id,
     );
     final RoomConditionRecord? condition = await conditionRepo
         .getInitialRecordForGroup(group.id);
+    final List<MoveOutRequest> requests = await occupancyRepo
+        .getMoveOutRequestsForTenant(
+          groupId: group.id,
+          tenantProfileId: widget.profile.id,
+        );
     return _TenantHomeData(
       group: group,
+      membership: membership,
       periods: periods,
       condition: condition,
+      requests: requests,
     );
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<void> _openRoomCondition() async {
+    await context.push('/tenant/room-condition');
+    if (mounted) _reload();
+  }
+
+  Future<void> _openReportConcern() async {
+    final bool? created = await context.push<bool>('/tenant/incidents/new');
+    if (created == true && mounted) {
+      _reload();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Concern report submitted.')),
+        );
+    }
+  }
+
+  Future<void> _openPeriod(BillingPeriod period) async {
+    await context.push('/tenant/payments/${period.id}');
+    if (mounted) _reload();
+  }
+
+  Future<void> _openMoveOutDetail(MoveOutRequest request) async {
+    await context.push('/tenant/move-out/${request.id}');
+    if (mounted) _reload();
   }
 
   @override
@@ -100,9 +160,44 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
         builder: (BuildContext context, AsyncSnapshot<_TenantHomeData> snapshot) {
           final _TenantHomeData? data = snapshot.data;
           final OccupancyGroup? group = data?.group;
+          final OccupancyMember? membership = data?.membership;
           final List<BillingPeriod> periods =
               data?.periods ?? const <BillingPeriod>[];
-          final RoomConditionRecord? condition = data?.condition;
+          final RoomConditionRecord? rawCondition = data?.condition;
+          // Drafts are Owner-only and never surface to Tenants.
+          final RoomConditionRecord? condition =
+              rawCondition == null ||
+                  rawCondition.status == RoomConditionStatus.draft
+              ? null
+              : rawCondition;
+          final List<MoveOutRequest> requests =
+              data?.requests ?? const <MoveOutRequest>[];
+
+          MoveOutRequest? outstanding;
+          for (final MoveOutRequest request in requests) {
+            if (request.isOutstanding) {
+              if (outstanding == null ||
+                  (outstanding.status == MoveOutStatus.approvedScheduled &&
+                      request.status == MoveOutStatus.pendingReview)) {
+                outstanding = request;
+              }
+            }
+          }
+
+          final bool conditionAwaiting =
+              condition?.status == RoomConditionStatus.awaitingAcknowledgment;
+          final bool isDesignated =
+              membership?.membershipType == MemberType.designated;
+          final bool conditionNeedsAction = conditionAwaiting && isDesignated;
+          final bool moveOutNeedsAction =
+              outstanding != null &&
+              (outstanding.status == MoveOutStatus.pendingReview ||
+                  (outstanding.status == MoveOutStatus.approvedScheduled &&
+                      outstanding.acknowledgedAt == null));
+          final bool showUpdates = conditionAwaiting || outstanding != null;
+          final String updateTitle = conditionNeedsAction || moveOutNeedsAction
+              ? 'Needs your action'
+              : 'Household updates';
 
           final int balance = periods.fold<int>(
             0,
@@ -275,7 +370,7 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
                           child: _QuickAction(
                             icon: Icons.receipt_long_outlined,
                             label: 'View ledger',
-                            onTap: () => widget.onSoon('Shared ledger'),
+                            onTap: () => widget.onSelectTab(1),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -283,7 +378,7 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
                           child: _QuickAction(
                             icon: Icons.campaign_outlined,
                             label: 'Report concern',
-                            onTap: () => widget.onSoon('Report a concern'),
+                            onTap: _openReportConcern,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -291,73 +386,90 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
                           child: _QuickAction(
                             icon: Icons.fact_check_outlined,
                             label: 'Room condition',
-                            onTap: () => widget.onSoon('Room condition'),
+                            onTap: _openRoomCondition,
                           ),
                         ),
                       ],
                     ),
-                    if (condition != null &&
-                        condition.status ==
-                            RoomConditionStatus
-                                .awaitingAcknowledgment) ...<Widget>[
-                      const SectionHeader(title: 'Needs your action'),
-                      AppCard(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.warningBg,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Icon(
-                                    Icons.fact_check_outlined,
-                                    size: 19,
-                                    color: AppColors.warningText,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    'Acknowledge room condition',
-                                    style: AppTypography.title.copyWith(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              '${condition.itemCount} items were recorded for ${condition.roomLabel}'
-                              '${condition.publishedAt != null ? ' on ${AppFormat.date(condition.publishedAt!)}' : ''}. '
-                              'Review the initial condition and acknowledge it.',
-                              style: AppTypography.bodySmall.copyWith(
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            AppButton(
-                              label: 'Review & acknowledge',
-                              expand: true,
-                              onPressed: () => widget.onSoon(
-                                'Room condition acknowledgment',
-                              ),
-                            ),
-                          ],
+                    if (showUpdates) ...<Widget>[
+                      SectionHeader(title: updateTitle),
+                      if (conditionAwaiting && condition != null) ...<Widget>[
+                        _DashboardActionCard(
+                          icon: Icons.fact_check_outlined,
+                          iconBackground: conditionNeedsAction
+                              ? AppColors.warningBg
+                              : AppColors.infoBg,
+                          iconColor: conditionNeedsAction
+                              ? AppColors.warningText
+                              : AppColors.infoText,
+                          title: conditionNeedsAction
+                              ? 'Acknowledge room condition'
+                              : 'Room condition awaiting acknowledgment',
+                          description: conditionNeedsAction
+                              ? '${condition.itemCount} items were recorded for ${condition.roomLabel}'
+                                    '${condition.publishedAt != null ? ' on ${AppFormat.date(condition.publishedAt!)}' : ''}. '
+                                    'Review the initial condition and acknowledge it. Acknowledged confirms review only; it does not establish responsibility for future damage or loss.'
+                              : '${condition.itemCount} items were recorded for ${condition.roomLabel}. Only the Designated Tenant can acknowledge this record; you can still view the published details.',
+                          buttonLabel: conditionNeedsAction
+                              ? 'Review & acknowledge'
+                              : 'View room condition',
+                          variant: conditionNeedsAction
+                              ? AppButtonVariant.primary
+                              : AppButtonVariant.secondary,
+                          onPressed: _openRoomCondition,
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (outstanding != null) ...<Widget>[
+                        _DashboardActionCard(
+                          icon: Icons.door_front_door_outlined,
+                          iconBackground:
+                              outstanding.status ==
+                                      MoveOutStatus.pendingReview ||
+                                  outstanding.acknowledgedAt == null
+                              ? AppColors.warningBg
+                              : AppColors.successBg,
+                          iconColor:
+                              outstanding.status ==
+                                      MoveOutStatus.pendingReview ||
+                                  outstanding.acknowledgedAt == null
+                              ? AppColors.warningText
+                              : AppColors.successText,
+                          title:
+                              outstanding.status == MoveOutStatus.pendingReview
+                              ? 'Move-out request pending review'
+                              : outstanding.acknowledgedAt == null
+                              ? 'Acknowledge departure schedule'
+                              : 'Move-out scheduled',
+                          description:
+                              outstanding.status == MoveOutStatus.pendingReview
+                              ? '${outstanding.groupName} · requested departure ${AppFormat.dateTime(outstanding.requestedDepartureAt)}. Waiting for Owner review; your membership stays active.'
+                              : outstanding.acknowledgedAt == null
+                              ? '${outstanding.wasAdjusted ? 'The Owner adjusted your departure to' : 'Your departure is approved for'} ${AppFormat.dateTime(outstanding.effectiveDepartureAt)}. Please review and acknowledge. Departure still proceeds on schedule if not acknowledged.'
+                              : 'Approved departure ${AppFormat.dateTime(outstanding.effectiveDepartureAt)} · schedule acknowledged ${AppFormat.date(outstanding.acknowledgedAt!)}.',
+                          buttonLabel:
+                              outstanding.status == MoveOutStatus.pendingReview
+                              ? 'View request'
+                              : outstanding.acknowledgedAt == null
+                              ? (outstanding.wasAdjusted
+                                    ? 'Review & acknowledge'
+                                    : 'Review schedule')
+                              : 'View request',
+                          variant:
+                              outstanding.status ==
+                                      MoveOutStatus.approvedScheduled &&
+                                  outstanding.acknowledgedAt == null
+                              ? AppButtonVariant.primary
+                              : AppButtonVariant.secondary,
+                          onPressed: () => _openMoveOutDetail(outstanding!),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                     ],
                     SectionHeader(
                       title: 'Billing periods',
                       actionLabel: 'See all',
-                      onAction: () => widget.onSoon('Payments'),
+                      onAction: () => widget.onSelectTab(1),
                     ),
                     if (snapshot.connectionState != ConnectionState.done)
                       const Padding(
@@ -380,8 +492,7 @@ class _TenantDashboardTabState extends State<TenantDashboardTab> {
                               padding: const EdgeInsets.only(bottom: 12),
                               child: BillingPeriodCard(
                                 period: p,
-                                onTap: () =>
-                                    widget.onSoon('Billing period details'),
+                                onTap: () => _openPeriod(p),
                               ),
                             ),
                           ),
@@ -473,6 +584,75 @@ class _QuickAction extends StatelessWidget {
               color: AppColors.textPrimary,
               height: 1.2,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardActionCard extends StatelessWidget {
+  const _DashboardActionCard({
+    required this.icon,
+    required this.iconBackground,
+    required this.iconColor,
+    required this.title,
+    required this.description,
+    required this.buttonLabel,
+    required this.onPressed,
+    this.variant = AppButtonVariant.primary,
+  });
+
+  final IconData icon;
+  final Color iconBackground;
+  final Color iconColor;
+  final String title;
+  final String description;
+  final String buttonLabel;
+  final VoidCallback onPressed;
+  final AppButtonVariant variant;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBackground,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 19, color: iconColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.title.copyWith(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            description,
+            style: AppTypography.bodySmall.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 12),
+          AppButton(
+            label: buttonLabel,
+            variant: variant,
+            expand: true,
+            onPressed: onPressed,
           ),
         ],
       ),

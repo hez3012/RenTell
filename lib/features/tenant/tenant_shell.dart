@@ -20,6 +20,7 @@ class TenantShell extends StatefulWidget {
 
 class _TenantShellState extends State<TenantShell> {
   int _index = 0;
+  int _dashboardEpoch = 0;
   List<AppNotification> _notifications = const <AppNotification>[];
 
   @override
@@ -42,12 +43,11 @@ class _TenantShellState extends State<TenantShell> {
     if (mounted) await _loadNotifications();
   }
 
-  void _comingSoon(String label) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$label — coming in the next build step.')),
-      );
+  void _selectTab(int index) {
+    setState(() {
+      if (index == 0) _dashboardEpoch++;
+      _index = index;
+    });
   }
 
   @override
@@ -64,28 +64,26 @@ class _TenantShellState extends State<TenantShell> {
         index: _index,
         children: <Widget>[
           TenantDashboardTab(
+            key: ValueKey<int>(_dashboardEpoch),
             profile: profile,
             notifications: _notifications,
             onBell: _openNotifications,
-            onSoon: _comingSoon,
+            onSelectTab: _selectTab,
           ),
           TenantPaymentsTab(
             profile: profile,
             unreadCount: unread,
             onBell: _openNotifications,
-            onSoon: _comingSoon,
           ),
           TenantReportsTab(
             profile: profile,
             unreadCount: unread,
             onBell: _openNotifications,
-            onSoon: _comingSoon,
           ),
           TenantMoreTab(
             profile: profile,
             unreadCount: unread,
             onBell: _openNotifications,
-            onSoon: _comingSoon,
           ),
         ],
       ),
@@ -98,7 +96,7 @@ class _TenantShellState extends State<TenantShell> {
           top: false,
           child: NavigationBar(
             selectedIndex: _index,
-            onDestinationSelected: (int i) => setState(() => _index = i),
+            onDestinationSelected: _selectTab,
             destinations: const <NavigationDestination>[
               NavigationDestination(
                 icon: Icon(Icons.space_dashboard_outlined),

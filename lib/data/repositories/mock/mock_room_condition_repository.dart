@@ -1,4 +1,5 @@
 import '../../models/occupancy_group.dart';
+import '../../models/occupancy_member.dart';
 import '../../models/room_condition.dart';
 import '../repository_exception.dart';
 import '../room_condition_repository.dart';
@@ -165,6 +166,64 @@ class MockRoomConditionRepository implements RoomConditionRepository {
       status: RoomConditionStatus.awaitingAcknowledgment,
       itemCount: count,
       publishedAt: DateTime.now(),
+    );
+    _db.conditionRecords[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<RoomConditionRecord> acknowledgeRecord({
+    required String recordId,
+    required String tenantProfileId,
+    String? note,
+  }) async {
+    await _delay(350);
+    final int index = _db.conditionRecords.indexWhere(
+      (RoomConditionRecord r) => r.id == recordId,
+    );
+    if (index == -1) {
+      throw const RepositoryException(
+        'Room condition record no longer exists.',
+      );
+    }
+    final RoomConditionRecord record = _db.conditionRecords[index];
+    if (record.status == RoomConditionStatus.draft) {
+      throw const RepositoryException(
+        'This room condition record has not been published yet.',
+      );
+    }
+    if (record.status == RoomConditionStatus.acknowledged) {
+      throw const RepositoryException(
+        'This room condition record has already been acknowledged.',
+      );
+    }
+    if (record.status == RoomConditionStatus.unacknowledgedClosed) {
+      throw const RepositoryException(
+        'The occupancy group is closed; this record can no longer be acknowledged.',
+      );
+    }
+    final bool isActiveDesignated = _db.members.any(
+      (OccupancyMember m) =>
+          m.groupId == record.groupId &&
+          m.tenantProfileId == tenantProfileId &&
+          m.isActive &&
+          m.membershipType == MemberType.designated,
+    );
+    if (!isActiveDesignated) {
+      throw const RepositoryException(
+        'Only the active Designated Tenant can acknowledge this room condition record.',
+      );
+    }
+    final String cleanedNote = (note ?? '').trim();
+    if (cleanedNote.length > 300) {
+      throw const RepositoryException(
+        'The acknowledgment note must be 300 characters or fewer.',
+      );
+    }
+    final RoomConditionRecord updated = record.copyWith(
+      status: RoomConditionStatus.acknowledged,
+      acknowledgedAt: DateTime.now(),
+      tenantNote: cleanedNote.isEmpty ? null : cleanedNote,
     );
     _db.conditionRecords[index] = updated;
     return updated;

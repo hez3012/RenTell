@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -22,20 +23,18 @@ class TenantPaymentsTab extends StatefulWidget {
     required this.profile,
     required this.unreadCount,
     required this.onBell,
-    required this.onSoon,
   });
 
   final UserProfile profile;
   final int unreadCount;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   State<TenantPaymentsTab> createState() => _TenantPaymentsTabState();
 }
 
 class _TenantPaymentsTabState extends State<TenantPaymentsTab> {
-  late final Future<List<BillingPeriod>> _future;
+  late Future<List<BillingPeriod>> _future;
 
   @override
   void initState() {
@@ -52,6 +51,17 @@ class _TenantPaymentsTabState extends State<TenantPaymentsTab> {
     );
     if (group == null) return const <BillingPeriod>[];
     return billingRepo.getPeriodsForGroup(group.id);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<void> _openPeriod(BillingPeriod period) async {
+    await context.push('/tenant/payments/${period.id}');
+    if (mounted) _reload();
   }
 
   @override
@@ -140,8 +150,7 @@ class _TenantPaymentsTabState extends State<TenantPaymentsTab> {
                         for (final BillingPeriod period in periods) ...<Widget>[
                           BillingPeriodCard(
                             period: period,
-                            onTap: () =>
-                                widget.onSoon('Billing period details'),
+                            onTap: () => _openPeriod(period),
                           ),
                           const SizedBox(height: 12),
                         ],

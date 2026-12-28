@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -24,20 +25,19 @@ class TenantReportsTab extends StatefulWidget {
     required this.profile,
     required this.unreadCount,
     required this.onBell,
-    required this.onSoon,
   });
 
   final UserProfile profile;
   final int unreadCount;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   State<TenantReportsTab> createState() => _TenantReportsTabState();
 }
 
 class _TenantReportsTabState extends State<TenantReportsTab> {
-  late final Future<List<IncidentReport>> _future;
+  late Future<List<IncidentReport>> _future;
+  IncidentStatus? _filter;
 
   @override
   void initState() {
@@ -54,6 +54,29 @@ class _TenantReportsTabState extends State<TenantReportsTab> {
     );
     if (group == null) return const <IncidentReport>[];
     return incidentRepo.getIncidentsForGroup(group.id);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<void> _create() async {
+    final bool? created = await context.push<bool>('/tenant/incidents/new');
+    if (created == true && mounted) {
+      _reload();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Concern report submitted.')),
+        );
+    }
+  }
+
+  Future<void> _open(IncidentReport incident) async {
+    await context.push('/tenant/incidents/${incident.id}');
+    if (mounted) _reload();
   }
 
   @override
@@ -83,6 +106,11 @@ class _TenantReportsTabState extends State<TenantReportsTab> {
                     }
                     final List<IncidentReport> incidents =
                         snapshot.data ?? const <IncidentReport>[];
+                    final List<IncidentReport> filtered = _filter == null
+                        ? incidents
+                        : incidents
+                              .where((IncidentReport r) => r.status == _filter)
+                              .toList();
                     return ListView(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                       children: <Widget>[
@@ -90,24 +118,56 @@ class _TenantReportsTabState extends State<TenantReportsTab> {
                           label: 'Report a concern',
                           icon: Icons.campaign_outlined,
                           expand: true,
-                          onPressed: () => widget.onSoon('New incident report'),
+                          onPressed: _create,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            _FilterChip(
+                              label: 'All',
+                              selected: _filter == null,
+                              onTap: () => setState(() => _filter = null),
+                            ),
+                            for (final IncidentStatus status
+                                in IncidentStatus.values)
+                              _FilterChip(
+                                label: status.label,
+                                selected: _filter == status,
+                                onTap: () => setState(() => _filter = status),
+                              ),
+                          ],
                         ),
                         const SectionHeader(title: 'Household reports'),
                         if (incidents.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
                             child: EmptyState(
                               icon: Icons.campaign_outlined,
                               title: 'No reports yet',
                               message: 'Report maintenance issues, damaged or missing items, or other concerns.',
+                              action: AppButton(
+                                label: 'Report a concern',
+                                icon: Icons.campaign_outlined,
+                                onPressed: _create,
+                              ),
+                            ),
+                          )
+                        else if (filtered.isEmpty)
+                          AppCard(
+                            padding: const EdgeInsets.all(14),
+                            child: Text(
+                              'No reports match this filter.',
+                              style: AppTypography.bodySmall,
                             ),
                           )
                         else
                           for (final IncidentReport incident
-                              in incidents) ...<Widget>[
+                              in filtered) ...<Widget>[
                             _IncidentCard(
                               incident: incident,
-                              onTap: () => widget.onSoon('Incident details'),
+                              onTap: () => _open(incident),
                             ),
                             const SizedBox(height: 12),
                           ],
@@ -117,6 +177,48 @@ class _TenantReportsTabState extends State<TenantReportsTab> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.forestDeep : AppColors.surface,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.forestDeep : AppColors.outline,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTypography.family,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: selected ? AppColors.limeCream : AppColors.textSecondary,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -168,7 +270,7 @@ class _IncidentCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${incident.category.label} · $location',
+                      '${incident.categoryDisplay} · $location',
                       style: AppTypography.bodySmall,
                     ),
                   ],

@@ -229,7 +229,7 @@ class _OwnerMoveOutDetailScreenState extends State<OwnerMoveOutDetailScreen> {
                         InfoRow(
                           icon: Icons.list_alt_outlined,
                           label: 'Reason for moving out',
-                          value: request.reason!,
+                          value: request.reasonDisplay!,
                         ),
                       ],
                       if (request.message != null &&

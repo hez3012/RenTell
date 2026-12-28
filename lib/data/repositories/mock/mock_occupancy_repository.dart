@@ -334,6 +334,7 @@ class MockOccupancyRepository implements OccupancyRepository {
   Future<List<MoveOutRequest>> getMoveOutRequestsForOwner(
     String ownerId,
   ) async {
+    _expirePendingMoveOuts();
     final List<String> ids = _db.groupIdsForOwner(ownerId);
     return _db.moveOutRequests
         .where((MoveOutRequest r) => ids.contains(r.groupId))
@@ -344,6 +345,7 @@ class MockOccupancyRepository implements OccupancyRepository {
   Future<List<MoveOutRequest>> getMoveOutRequestsForGroup(
     String groupId,
   ) async {
+    _expirePendingMoveOuts();
     return _db.moveOutRequests
         .where((MoveOutRequest r) => r.groupId == groupId)
         .toList();
@@ -351,6 +353,7 @@ class MockOccupancyRepository implements OccupancyRepository {
 
   @override
   Future<MoveOutRequest?> getMoveOutRequestById(String requestId) async {
+    _expirePendingMoveOuts();
     for (final MoveOutRequest request in _db.moveOutRequests) {
       if (request.id == requestId) return request;
     }
@@ -365,6 +368,7 @@ class MockOccupancyRepository implements OccupancyRepository {
     String? rejectionReason,
   }) async {
     await _delay(350);
+    _expirePendingMoveOuts();
     final int index = _db.moveOutRequests.indexWhere(
       (MoveOutRequest r) => r.id == requestId,
     );
@@ -390,6 +394,17 @@ class MockOccupancyRepository implements OccupancyRepository {
         currentApprovedDepartureAt: departure,
       );
       _db.moveOutRequests[index] = updated;
+      _addMoveOutHistory(
+        request: updated,
+        eventType: MoveOutEventType.approved,
+        fromStatus: MoveOutStatus.pendingReview,
+        toStatus: MoveOutStatus.approvedScheduled,
+        actorName: 'Owner',
+        actorRole: 'Owner',
+        note: departure == request.requestedDepartureAt
+            ? 'Approved the requested departure schedule.'
+            : 'Approved an adjusted departure schedule.',
+      );
       return updated;
     }
     final String reason = (rejectionReason ?? '').trim();
@@ -403,6 +418,15 @@ class MockOccupancyRepository implements OccupancyRepository {
       decisionReason: reason,
     );
     _db.moveOutRequests[index] = updated;
+    _addMoveOutHistory(
+      request: updated,
+      eventType: MoveOutEventType.rejected,
+      fromStatus: MoveOutStatus.pendingReview,
+      toStatus: MoveOutStatus.rejected,
+      actorName: 'Owner',
+      actorRole: 'Owner',
+      note: reason,
+    );
     return updated;
   }
 
@@ -440,7 +464,243 @@ class MockOccupancyRepository implements OccupancyRepository {
       decisionReason: trimmed,
     );
     _db.moveOutRequests[index] = updated;
+    _addMoveOutHistory(
+      request: updated,
+      eventType: MoveOutEventType.cancelled,
+      fromStatus: MoveOutStatus.approvedScheduled,
+      toStatus: MoveOutStatus.cancelled,
+      actorName: 'Owner',
+      actorRole: 'Owner',
+      note: trimmed,
+    );
     return updated;
+  }
+
+  // ---- Tenant move-out request methods ----
+
+  @override
+  Future<List<MoveOutRequest>> getMoveOutRequestsForTenant({
+    required String groupId,
+    required String tenantProfileId,
+  }) async {
+    _expirePendingMoveOuts();
+    final List<MoveOutRequest> items =
+        _db.moveOutRequests
+            .where(
+              (MoveOutRequest r) =>
+                  r.groupId == groupId && r.tenantProfileId == tenantProfileId,
+            )
+            .toList()
+          ..sort(
+            (MoveOutRequest a, MoveOutRequest b) =>
+                b.requestedDepartureAt.compareTo(a.requestedDepartureAt),
+          );
+    return items;
+  }
+
+  @override
+  Future<MoveOutRequest> submitMoveOutRequest({
+    required String groupId,
+    required String tenantProfileId,
+    required DateTime requestedDepartureAt,
+    String? reasonOption,
+    String? otherReason,
+    String? message,
+  }) async {
+    await _delay(350);
+    _expirePendingMoveOuts();
+    final OccupancyGroup? group = await getGroupById(groupId);
+    if (group == null || group.status != OccupancyStatus.active) {
+      throw const RepositoryException(
+        'Move-out requests are only available for your active occupancy group.',
+      );
+    }
+    final OccupancyMember? member = _activeMemberForProfile(
+      groupId,
+      tenantProfileId,
+    );
+    if (member == null) {
+      throw const RepositoryException(
+        'You are not an active member of this occupancy group.',
+      );
+    }
+    if (member.membershipType != MemberType.additional) {
+      throw const RepositoryException(
+        'Only an Additional Tenant can submit a move-out request. The Designated Tenant should coordinate with the Owner.',
+      );
+    }
+    final DateTime now = DateTime.now();
+    if (!requestedDepartureAt.isAfter(now)) {
+      throw const RepositoryException(
+        'The requested departure date and time must be in the future.',
+      );
+    }
+    final bool hasOutstanding = _db.moveOutRequests.any(
+      (MoveOutRequest r) =>
+          r.groupId == groupId &&
+          r.tenantProfileId == tenantProfileId &&
+          r.isOutstanding,
+    );
+    if (hasOutstanding) {
+      throw const RepositoryException(
+        'You already have an outstanding move-out request for this group.',
+      );
+    }
+    String? reason = (reasonOption ?? '').trim();
+    if (reason.isEmpty) reason = null;
+    if (reason != null && !moveOutReasonOptions.contains(reason)) {
+      throw const RepositoryException('Select a valid reason for moving out.');
+    }
+    String? other = (otherReason ?? '').trim();
+    if (other.isEmpty || reason != 'Other') {
+      other = null;
+    }
+    if (reason == 'Other' && other == null) {
+      throw const RepositoryException(
+        'Please specify the other reason for moving out.',
+      );
+    }
+    if (other != null && other.length > 200) {
+      throw const RepositoryException(
+        'The other reason must be 200 characters or fewer.',
+      );
+    }
+    String? trimmedMessage = (message ?? '').trim();
+    if (trimmedMessage.isEmpty) trimmedMessage = null;
+    if (trimmedMessage != null && trimmedMessage.length > 500) {
+      throw const RepositoryException(
+        'The message to the Owner must be 500 characters or fewer.',
+      );
+    }
+    final MoveOutRequest request = MoveOutRequest(
+      id: 'mor-${now.microsecondsSinceEpoch}',
+      groupId: group.id,
+      groupName: group.groupName,
+      roomLabel: group.roomLabel,
+      tenantName: member.displayName,
+      tenantProfileId: tenantProfileId,
+      requestedDepartureAt: requestedDepartureAt,
+      status: MoveOutStatus.pendingReview,
+      reason: reason,
+      otherReason: other,
+      message: trimmedMessage,
+    );
+    _db.moveOutRequests.add(request);
+    _addMoveOutHistory(
+      request: request,
+      eventType: MoveOutEventType.submitted,
+      toStatus: MoveOutStatus.pendingReview,
+      actorName: member.displayName,
+      actorRole: 'Additional Tenant',
+      note: 'Request submitted.',
+    );
+    return request;
+  }
+
+  @override
+  Future<MoveOutRequest> withdrawMoveOutRequest(
+    String requestId, {
+    required String tenantProfileId,
+  }) async {
+    await _delay(350);
+    _expirePendingMoveOuts();
+    final int index = _db.moveOutRequests.indexWhere(
+      (MoveOutRequest r) => r.id == requestId,
+    );
+    if (index == -1) {
+      throw const RepositoryException('Move-out request no longer exists.');
+    }
+    final MoveOutRequest request = _db.moveOutRequests[index];
+    if (request.tenantProfileId != tenantProfileId) {
+      throw const RepositoryException(
+        'You can only withdraw your own move-out request.',
+      );
+    }
+    if (request.status != MoveOutStatus.pendingReview) {
+      throw const RepositoryException(
+        'Only a Pending Review request can be withdrawn.',
+      );
+    }
+    final MoveOutRequest updated = request.copyWith(
+      status: MoveOutStatus.withdrawn,
+    );
+    _db.moveOutRequests[index] = updated;
+    _addMoveOutHistory(
+      request: updated,
+      eventType: MoveOutEventType.withdrawn,
+      fromStatus: MoveOutStatus.pendingReview,
+      toStatus: MoveOutStatus.withdrawn,
+      actorName: request.tenantName,
+      actorRole: 'Additional Tenant',
+      note: 'Request withdrawn by Tenant.',
+    );
+    return updated;
+  }
+
+  @override
+  Future<MoveOutRequest> acknowledgeMoveOutSchedule(
+    String requestId, {
+    required String tenantProfileId,
+  }) async {
+    await _delay(350);
+    _expirePendingMoveOuts();
+    final int index = _db.moveOutRequests.indexWhere(
+      (MoveOutRequest r) => r.id == requestId,
+    );
+    if (index == -1) {
+      throw const RepositoryException('Move-out request no longer exists.');
+    }
+    final MoveOutRequest request = _db.moveOutRequests[index];
+    if (request.tenantProfileId != tenantProfileId) {
+      throw const RepositoryException(
+        'You can only acknowledge your own departure schedule.',
+      );
+    }
+    if (request.status != MoveOutStatus.approvedScheduled) {
+      throw const RepositoryException(
+        'Only an Approved – Scheduled request can be acknowledged.',
+      );
+    }
+    final DateTime now = DateTime.now();
+    if (!now.isBefore(request.effectiveDepartureAt)) {
+      throw const RepositoryException(
+        'The approved departure time has been reached; the schedule can no longer be acknowledged.',
+      );
+    }
+    if (request.acknowledgedAt != null) {
+      throw const RepositoryException(
+        'This departure schedule has already been acknowledged.',
+      );
+    }
+    final MoveOutRequest updated = request.copyWith(acknowledgedAt: now);
+    _db.moveOutRequests[index] = updated;
+    _addMoveOutHistory(
+      request: updated,
+      eventType: MoveOutEventType.acknowledged,
+      fromStatus: MoveOutStatus.approvedScheduled,
+      toStatus: MoveOutStatus.approvedScheduled,
+      actorName: request.tenantName,
+      actorRole: 'Additional Tenant',
+      note: request.wasAdjusted
+          ? 'Adjusted departure schedule acknowledged.'
+          : 'Departure schedule acknowledged.',
+    );
+    return updated;
+  }
+
+  @override
+  Future<List<MoveOutHistoryEntry>> getMoveOutHistoryForRequest(
+    String requestId,
+  ) async {
+    final List<MoveOutHistoryEntry> entries =
+        _db.moveOutHistory
+            .where((MoveOutHistoryEntry e) => e.requestId == requestId)
+            .toList()
+          ..sort(
+            (MoveOutHistoryEntry a, MoveOutHistoryEntry b) =>
+                a.createdAt.compareTo(b.createdAt),
+          );
+    return entries;
   }
 
   @override
@@ -509,6 +769,68 @@ class MockOccupancyRepository implements OccupancyRepository {
   }
 
   // ---- helpers ----
+
+  OccupancyMember? _activeMemberForProfile(
+    String groupId,
+    String tenantProfileId,
+  ) {
+    for (final OccupancyMember member in _db.members) {
+      if (member.groupId == groupId &&
+          member.tenantProfileId == tenantProfileId &&
+          member.isActive) {
+        return member;
+      }
+    }
+    return null;
+  }
+
+  void _expirePendingMoveOuts() {
+    final DateTime now = DateTime.now();
+    for (int i = 0; i < _db.moveOutRequests.length; i++) {
+      final MoveOutRequest request = _db.moveOutRequests[i];
+      if (request.status == MoveOutStatus.pendingReview &&
+          !request.requestedDepartureAt.isAfter(now)) {
+        final MoveOutRequest updated = request.copyWith(
+          status: MoveOutStatus.expired,
+        );
+        _db.moveOutRequests[i] = updated;
+        _addMoveOutHistory(
+          request: updated,
+          eventType: MoveOutEventType.expired,
+          fromStatus: MoveOutStatus.pendingReview,
+          toStatus: MoveOutStatus.expired,
+          actorName: 'System',
+          actorRole: 'System',
+          note: 'Requested departure time passed without an Owner decision.',
+        );
+      }
+    }
+  }
+
+  void _addMoveOutHistory({
+    required MoveOutRequest request,
+    required MoveOutEventType eventType,
+    required String actorName,
+    required String actorRole,
+    MoveOutStatus? fromStatus,
+    MoveOutStatus? toStatus,
+    String? note,
+  }) {
+    final DateTime now = DateTime.now();
+    _db.moveOutHistory.add(
+      MoveOutHistoryEntry(
+        id: 'mh-${now.microsecondsSinceEpoch}-${_db.moveOutHistory.length}',
+        requestId: request.id,
+        eventType: eventType,
+        fromStatus: fromStatus,
+        toStatus: toStatus,
+        actorName: actorName,
+        actorRole: actorRole,
+        note: note,
+        createdAt: now,
+      ),
+    );
+  }
 
   Property? _propertyById(String id) {
     for (final Property property in _db.properties) {

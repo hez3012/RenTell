@@ -35,6 +35,16 @@ class MockDatabase {
     onboardingCompletedAt: DateTime(2026, 10, 2),
   );
 
+  /// Additional Tenant demo account, used to demonstrate the move-out flow.
+  final UserProfile additionalTenantProfile = UserProfile(
+    id: 'tenant-2',
+    role: AppRole.tenant,
+    displayName: 'Jomar Santos',
+    email: 'jomar.santos@gmail.com',
+    contactNumber: '0917 555 0111',
+    onboardingCompletedAt: DateTime(2026, 10, 2),
+  );
+
   final List<Property> properties = <Property>[
     const Property(
       id: 'p1',
@@ -364,9 +374,11 @@ class MockDatabase {
       groupName: 'Santos Family',
       roomLabel: 'Room 101',
       tenantName: 'Jomar Santos',
+      tenantProfileId: 'tenant-2',
       requestedDepartureAt: DateTime(2026, 12, 30, 17, 0),
       status: MoveOutStatus.pendingReview,
       reason: 'Work or School Relocation',
+      message: 'My new work assignment starts next month.',
     ),
     MoveOutRequest(
       id: 'mor2',
@@ -377,6 +389,41 @@ class MockDatabase {
       requestedDepartureAt: DateTime(2027, 1, 5, 12, 0),
       status: MoveOutStatus.approvedScheduled,
       reason: 'Moving to Another Residence',
+      currentApprovedDepartureAt: DateTime(2027, 1, 5, 12, 0),
+    ),
+  ];
+
+  final List<MoveOutHistoryEntry> moveOutHistory = <MoveOutHistoryEntry>[
+    MoveOutHistoryEntry(
+      id: 'mh1',
+      requestId: 'mor1',
+      eventType: MoveOutEventType.submitted,
+      toStatus: MoveOutStatus.pendingReview,
+      actorName: 'Jomar Santos',
+      actorRole: 'Additional Tenant',
+      note: 'Request submitted.',
+      createdAt: DateTime(2026, 12, 27, 9, 30),
+    ),
+    MoveOutHistoryEntry(
+      id: 'mh2',
+      requestId: 'mor2',
+      eventType: MoveOutEventType.submitted,
+      toStatus: MoveOutStatus.pendingReview,
+      actorName: 'Ana Dela Cruz',
+      actorRole: 'Additional Tenant',
+      note: 'Request submitted.',
+      createdAt: DateTime(2026, 12, 26, 10, 0),
+    ),
+    MoveOutHistoryEntry(
+      id: 'mh3',
+      requestId: 'mor2',
+      eventType: MoveOutEventType.approved,
+      fromStatus: MoveOutStatus.pendingReview,
+      toStatus: MoveOutStatus.approvedScheduled,
+      actorName: 'Nena Reyes',
+      actorRole: 'Owner',
+      note: 'Approved the requested departure schedule.',
+      createdAt: DateTime(2026, 12, 27, 11, 15),
     ),
   ];
 
@@ -544,6 +591,7 @@ class MockDatabase {
     OccupancyMember(
       id: 'm1b',
       groupId: 'g1',
+      tenantProfileId: 'tenant-2',
       displayName: 'Jomar Santos',
       membershipType: MemberType.additional,
       joinedAt: DateTime(2026, 10, 2),
