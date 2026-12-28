@@ -37,8 +37,8 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 | State management | Provider |
 | Navigation | go_router |
 | Backend | Supabase (PostgreSQL, Auth, Row Level Security, Storage, Edge Functions, Cron) |
-| Formatting / media | intl, image_picker |
-| Notifications | In-app + email (Gmail SMTP via backend, planned); banner/push notifications planned |
+| Formatting / media / time | intl, image_picker, timezone, flutter_local_notifications |
+| Notifications | In-app + local scheduled banner notifications (packages installed); email via Gmail SMTP and FCM remote push planned (Option A hybrid) |
 | Tooling | Supabase CLI, Deno, VS Code, Git, GitHub |
 
 **App ID:** `com.rentell.app`
