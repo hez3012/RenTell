@@ -77,7 +77,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final String code = _codeController.text.trim();
     final String password = _passwordController.text;
     if (code.isEmpty) {
-      setState(() => _errorText = 'Enter the 6-digit code from your email.');
+      setState(() => _errorText = 'Enter the code from your email.');
       return;
     }
     if (!_rules.isValid) {
@@ -151,8 +151,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return AuthScaffold(
       title: stepOne ? 'Enter your code' : 'Forgot password',
       subtitle: stepOne
-          ? 'If that email is registered, a 6-digit code was sent to ${_emailController.text.trim()}. Enter it below with your new password.'
-          : 'Enter your registered email and we’ll send a 6-digit recovery code.',
+          ? 'If that email is registered, a recovery code was sent to ${_emailController.text.trim()}. Enter it below with your new password.'
+          : 'Enter your registered email and we’ll send a recovery code.',
       onBack: () {
         if (stepOne) {
           setState(() {
@@ -228,7 +228,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 child: Text(
                   context.read<AppSession>().demoMode
                       ? 'Demo preview: use code 123456. Codes expire after 15 minutes.'
-                      : 'Enter the 6-digit code from your email. Codes expire after 15 minutes.',
+                      : 'Enter the code from your email. Codes expire after 15 minutes.',
                   style: AppTypography.bodySmall.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w500,
@@ -240,12 +240,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 16),
         AppTextField(
-          label: '6-digit code',
-          hint: '123456',
+          label: 'Email verification code',
+          hint: 'Enter the code from your email',
           controller: _codeController,
           prefixIcon: Icons.pin_outlined,
           keyboardType: TextInputType.number,
-          maxLength: 6,
+          maxLength: 10,
           textInputAction: TextInputAction.next,
           onChanged: (_) {
             if (_errorText != null) setState(() => _errorText = null);
