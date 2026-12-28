@@ -247,8 +247,9 @@ void main() {
     await tester.tap(find.text('Open occupancy group'));
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
 
-    expect(find.text('Members (1)'), findsOneWidget);
+    expect(find.text('Members (2)'), findsOneWidget);
     expect(find.text('Mika Santos'), findsOneWidget);
+    expect(find.text('Jomar Santos'), findsOneWidget);
     expect(find.text('K7M4-P9QX'), findsOneWidget);
     expect(find.text('Enrollment requests (0 pending)'), findsOneWidget);
   });

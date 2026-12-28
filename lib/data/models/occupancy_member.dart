@@ -28,13 +28,13 @@ class OccupancyMember {
 
   bool get isActive => leftAt == null;
 
-  OccupancyMember copyWith({DateTime? leftAt}) {
+  OccupancyMember copyWith({DateTime? leftAt, MemberType? membershipType}) {
     return OccupancyMember(
       id: id,
       groupId: groupId,
       tenantProfileId: tenantProfileId,
       displayName: displayName,
-      membershipType: membershipType,
+      membershipType: membershipType ?? this.membershipType,
       joinedAt: joinedAt,
       leftAt: leftAt ?? this.leftAt,
     );

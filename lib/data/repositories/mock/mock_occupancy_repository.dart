@@ -349,6 +349,165 @@ class MockOccupancyRepository implements OccupancyRepository {
         .toList();
   }
 
+  @override
+  Future<MoveOutRequest?> getMoveOutRequestById(String requestId) async {
+    for (final MoveOutRequest request in _db.moveOutRequests) {
+      if (request.id == requestId) return request;
+    }
+    return null;
+  }
+
+  @override
+  Future<MoveOutRequest> reviewMoveOutRequest(
+    String requestId, {
+    required bool approve,
+    DateTime? approvedDepartureAt,
+    String? rejectionReason,
+  }) async {
+    await _delay(350);
+    final int index = _db.moveOutRequests.indexWhere(
+      (MoveOutRequest r) => r.id == requestId,
+    );
+    if (index == -1) {
+      throw const RepositoryException('Move-out request no longer exists.');
+    }
+    final MoveOutRequest request = _db.moveOutRequests[index];
+    if (request.status != MoveOutStatus.pendingReview) {
+      throw const RepositoryException(
+        'Only a Pending Review request can be approved or rejected.',
+      );
+    }
+    if (approve) {
+      final DateTime departure =
+          approvedDepartureAt ?? request.requestedDepartureAt;
+      if (!departure.isAfter(DateTime.now())) {
+        throw const RepositoryException(
+          'The approved departure date and time must be in the future.',
+        );
+      }
+      final MoveOutRequest updated = request.copyWith(
+        status: MoveOutStatus.approvedScheduled,
+        currentApprovedDepartureAt: departure,
+      );
+      _db.moveOutRequests[index] = updated;
+      return updated;
+    }
+    final String reason = (rejectionReason ?? '').trim();
+    if (reason.isEmpty) {
+      throw const RepositoryException(
+        'A written reason is required to reject a move-out request.',
+      );
+    }
+    final MoveOutRequest updated = request.copyWith(
+      status: MoveOutStatus.rejected,
+      decisionReason: reason,
+    );
+    _db.moveOutRequests[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<MoveOutRequest> cancelApprovedMoveOut(
+    String requestId, {
+    required String reason,
+  }) async {
+    await _delay(350);
+    final int index = _db.moveOutRequests.indexWhere(
+      (MoveOutRequest r) => r.id == requestId,
+    );
+    if (index == -1) {
+      throw const RepositoryException('Move-out request no longer exists.');
+    }
+    final MoveOutRequest request = _db.moveOutRequests[index];
+    if (request.status != MoveOutStatus.approvedScheduled) {
+      throw const RepositoryException(
+        'Only an Approved – Scheduled request can be cancelled.',
+      );
+    }
+    if (!DateTime.now().isBefore(request.effectiveDepartureAt)) {
+      throw const RepositoryException(
+        'The approved departure time has been reached; the request can no longer be cancelled.',
+      );
+    }
+    final String trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw const RepositoryException(
+        'A written reason is required to cancel an approved request.',
+      );
+    }
+    final MoveOutRequest updated = request.copyWith(
+      status: MoveOutStatus.cancelled,
+      decisionReason: trimmed,
+    );
+    _db.moveOutRequests[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> removeMember(String memberId) async {
+    await _delay(300);
+    final int index = _db.members.indexWhere(
+      (OccupancyMember m) => m.id == memberId,
+    );
+    if (index == -1) {
+      throw const RepositoryException('Member no longer exists.');
+    }
+    final OccupancyMember member = _db.members[index];
+    if (!member.isActive) {
+      throw const RepositoryException('This member has already left.');
+    }
+    if (member.membershipType == MemberType.designated) {
+      throw const RepositoryException(
+        'Replace the Designated Tenant first, or close the occupancy group.',
+      );
+    }
+    _db.members[index] = member.copyWith(leftAt: DateTime.now());
+  }
+
+  @override
+  Future<void> replaceDesignatedTenant({
+    required String groupId,
+    required String leavingMemberId,
+    required String newDesignatedMemberId,
+  }) async {
+    await _delay(350);
+    final OccupancyGroup? group = await getGroupById(groupId);
+    if (group == null || group.status != OccupancyStatus.active) {
+      throw const RepositoryException(
+        'Designated Tenant replacement is only available for active groups.',
+      );
+    }
+    final int leavingIndex = _db.members.indexWhere(
+      (OccupancyMember m) =>
+          m.id == leavingMemberId &&
+          m.groupId == groupId &&
+          m.isActive &&
+          m.membershipType == MemberType.designated,
+    );
+    if (leavingIndex == -1) {
+      throw const RepositoryException(
+        'The current Designated Tenant could not be found.',
+      );
+    }
+    final int replacementIndex = _db.members.indexWhere(
+      (OccupancyMember m) =>
+          m.id == newDesignatedMemberId &&
+          m.groupId == groupId &&
+          m.isActive &&
+          m.membershipType == MemberType.additional,
+    );
+    if (replacementIndex == -1) {
+      throw const RepositoryException(
+        'Choose an active Additional Tenant of this group as the replacement.',
+      );
+    }
+    final DateTime now = DateTime.now();
+    _db.members[leavingIndex] = _db.members[leavingIndex].copyWith(leftAt: now);
+    _db.members[replacementIndex] = _db.members[replacementIndex].copyWith(
+      membershipType: MemberType.designated,
+    );
+  }
+
   // ---- helpers ----
 
   Property? _propertyById(String id) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/state/app_session.dart';
@@ -18,13 +19,11 @@ class OwnerMoreTab extends StatelessWidget {
     required this.profile,
     required this.unreadCount,
     required this.onBell,
-    required this.onSoon,
   });
 
   final UserProfile profile;
   final int unreadCount;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   Widget build(BuildContext context) {
@@ -107,21 +106,28 @@ class OwnerMoreTab extends StatelessWidget {
                         icon: Icons.report_problem_outlined,
                         title: 'Incidents',
                         subtitle: 'Reports across your groups',
-                        onTap: () => onSoon('Incidents'),
+                        onTap: () => context.push('/owner/incidents'),
+                      ),
+                      const Divider(height: 1),
+                      MoreTile(
+                        icon: Icons.door_front_door_outlined,
+                        title: 'Move-out requests',
+                        subtitle: 'Review, approve, or cancel departures',
+                        onTap: () => context.push('/owner/move-out-requests'),
                       ),
                       const Divider(height: 1),
                       MoreTile(
                         icon: Icons.fact_check_outlined,
                         title: 'Room conditions',
                         subtitle: 'Initial records and acknowledgments',
-                        onTap: () => onSoon('Room conditions'),
+                        onTap: () => context.push('/owner/room-conditions'),
                       ),
                       const Divider(height: 1),
                       MoreTile(
                         icon: Icons.inventory_2_outlined,
                         title: 'Closed groups & receivables',
                         subtitle: 'Historical balances and records',
-                        onTap: () => onSoon('Closed groups & receivables'),
+                        onTap: () => context.push('/owner/receivables'),
                       ),
                       const Divider(height: 1),
                       MoreTile(
@@ -139,8 +145,8 @@ class OwnerMoreTab extends StatelessWidget {
                   child: MoreTile(
                     icon: Icons.manage_accounts_outlined,
                     title: 'Profile & settings',
-                    subtitle: 'Name, contact, photo, password',
-                    onTap: () => onSoon('Profile & settings'),
+                    subtitle: 'Name, contact, password, account deletion',
+                    onTap: () => context.push('/profile'),
                   ),
                 ),
                 const SizedBox(height: 20),

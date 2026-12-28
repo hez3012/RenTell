@@ -72,14 +72,19 @@ class AppButton extends StatelessWidget {
         else if (icon != null)
           Icon(icon, size: 19, color: foreground),
         if (isLoading || icon != null) const SizedBox(width: 10),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppTypography.family,
-            fontSize: 15,
-            height: 1.1,
-            fontWeight: FontWeight.w700,
-            color: foreground,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTypography.family,
+              fontSize: 15,
+              height: 1.1,
+              fontWeight: FontWeight.w700,
+              color: foreground,
+            ),
           ),
         ),
       ],

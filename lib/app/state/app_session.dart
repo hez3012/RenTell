@@ -161,6 +161,20 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateProfile({
+    required String displayName,
+    required String contactNumber,
+  }) async {
+    final UserProfile? current = _profile;
+    if (current == null) return;
+    final UserProfile updated = current.copyWith(
+      displayName: displayName.trim(),
+      contactNumber: contactNumber.trim(),
+    );
+    _profile = await authRepository.updateProfile(updated);
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     await authRepository.signOut();
     _profile = null;

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/state/app_session.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_tab_header.dart';
 import '../../../core/widgets/billing_period_card.dart';
@@ -19,28 +21,45 @@ class OwnerPaymentsTab extends StatefulWidget {
     super.key,
     required this.unreadCount,
     required this.onBell,
-    required this.onSoon,
   });
 
   final int unreadCount;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   State<OwnerPaymentsTab> createState() => _OwnerPaymentsTabState();
 }
 
 class _OwnerPaymentsTabState extends State<OwnerPaymentsTab> {
-  late final Future<List<BillingPeriod>> _future;
+  late Future<List<BillingPeriod>> _future;
 
   @override
   void initState() {
     super.initState();
-    final repo = context.read<BillingRepository>();
-    final profile = context.read<AppSession>().profile;
-    _future = profile == null
-        ? Future<List<BillingPeriod>>.value(const <BillingPeriod>[])
-        : repo.getPeriodsForOwner(profile.id);
+    _future = _load();
+  }
+
+  Future<List<BillingPeriod>> _load() async {
+    final BillingRepository repo = context.read<BillingRepository>();
+    final String? ownerId = context.read<AppSession>().profile?.id;
+    if (ownerId == null) return const <BillingPeriod>[];
+    return repo.getPeriodsForOwner(ownerId);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<void> _openPeriod(BillingPeriod period) async {
+    await context.push('/owner/payments/${period.id}');
+    if (mounted) _reload();
+  }
+
+  Future<void> _openReceivables() async {
+    await context.push('/owner/receivables');
+    if (mounted) _reload();
   }
 
   @override
@@ -75,6 +94,11 @@ class _OwnerPaymentsTabState extends State<OwnerPaymentsTab> {
                         icon: Icons.payments_outlined,
                         title: 'No billing periods yet',
                         message: 'Billing periods are generated automatically for active occupancy groups.',
+                        action: AppButton(
+                          label: 'Closed groups & receivables',
+                          variant: AppButtonVariant.secondary,
+                          onPressed: _openReceivables,
+                        ),
                       );
                     }
                     final int outstanding = periods.fold<int>(
@@ -133,11 +157,18 @@ class _OwnerPaymentsTabState extends State<OwnerPaymentsTab> {
                         for (final BillingPeriod period in periods) ...<Widget>[
                           BillingPeriodCard(
                             period: period,
-                            onTap: () =>
-                                widget.onSoon('Billing period details'),
+                            onTap: () => _openPeriod(period),
                           ),
                           const SizedBox(height: 12),
                         ],
+                        const SizedBox(height: 4),
+                        AppButton(
+                          label: 'Closed groups & receivables',
+                          icon: Icons.inventory_2_outlined,
+                          variant: AppButtonVariant.secondary,
+                          expand: true,
+                          onPressed: _openReceivables,
+                        ),
                       ],
                     );
                   },

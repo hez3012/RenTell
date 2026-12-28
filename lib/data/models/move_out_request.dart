@@ -30,6 +30,10 @@ class MoveOutRequest {
     required this.requestedDepartureAt,
     required this.status,
     this.reason,
+    this.message,
+    this.decisionReason,
+    this.currentApprovedDepartureAt,
+    this.acknowledgedAt,
   });
 
   final String id;
@@ -40,4 +44,33 @@ class MoveOutRequest {
   final DateTime requestedDepartureAt;
   final MoveOutStatus status;
   final String? reason;
+  final String? message;
+  final String? decisionReason;
+  final DateTime? currentApprovedDepartureAt;
+  final DateTime? acknowledgedAt;
+
+  DateTime get effectiveDepartureAt =>
+      currentApprovedDepartureAt ?? requestedDepartureAt;
+
+  MoveOutRequest copyWith({
+    MoveOutStatus? status,
+    String? decisionReason,
+    DateTime? currentApprovedDepartureAt,
+  }) {
+    return MoveOutRequest(
+      id: id,
+      groupId: groupId,
+      groupName: groupName,
+      roomLabel: roomLabel,
+      tenantName: tenantName,
+      requestedDepartureAt: requestedDepartureAt,
+      status: status ?? this.status,
+      reason: reason,
+      message: message,
+      decisionReason: decisionReason ?? this.decisionReason,
+      currentApprovedDepartureAt:
+          currentApprovedDepartureAt ?? this.currentApprovedDepartureAt,
+      acknowledgedAt: acknowledgedAt,
+    );
+  }
 }

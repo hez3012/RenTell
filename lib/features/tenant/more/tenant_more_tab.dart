@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/state/app_session.dart';
@@ -132,8 +133,8 @@ class TenantMoreTab extends StatelessWidget {
                   child: MoreTile(
                     icon: Icons.manage_accounts_outlined,
                     title: 'Profile & settings',
-                    subtitle: 'Name, contact, photo, password',
-                    onTap: () => onSoon('Profile & settings'),
+                    subtitle: 'Name, contact, password, account deletion',
+                    onTap: () => context.push('/profile'),
                   ),
                 ),
                 const SizedBox(height: 20),

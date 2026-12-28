@@ -8,14 +8,27 @@ import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_setup_screen.dart';
 import '../../features/auth/register_role_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
 import '../../features/owner/groups/group_detail_screen.dart';
 import '../../features/owner/groups/group_setup_screen.dart';
+import '../../features/owner/incidents/owner_create_incident_screen.dart';
+import '../../features/owner/incidents/owner_incident_detail_screen.dart';
+import '../../features/owner/incidents/owner_incidents_screen.dart';
+import '../../features/owner/move_out/owner_move_out_detail_screen.dart';
+import '../../features/owner/move_out/owner_move_out_requests_screen.dart';
 import '../../features/owner/onboarding/owner_onboarding_screen.dart';
 import '../../features/owner/owner_shell.dart';
+import '../../features/owner/payments/closed_receivables_screen.dart';
+import '../../features/owner/payments/period_detail_screen.dart';
+import '../../features/owner/payments/record_payment_screen.dart';
 import '../../features/owner/properties/property_detail_screen.dart';
 import '../../features/owner/properties/property_form_screen.dart';
+import '../../features/owner/room_conditions/owner_room_condition_detail_screen.dart';
+import '../../features/owner/room_conditions/owner_room_condition_form_screen.dart';
+import '../../features/owner/room_conditions/owner_room_conditions_screen.dart';
 import '../../features/owner/rooms/room_detail_screen.dart';
 import '../../features/owner/rooms/room_form_screen.dart';
+import '../../features/profile/profile_settings_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/tenant/onboarding/tenant_enrollment_info_screen.dart';
 import '../../features/tenant/onboarding/tenant_enrollment_status_screen.dart';
@@ -119,6 +132,87 @@ GoRouter createAppRouter(AppSession session) {
             GroupDetailScreen(groupId: state.pathParameters['groupId']!),
       ),
       GoRoute(
+        path: '/owner/payments/:periodId/record',
+        builder: (BuildContext context, GoRouterState state) =>
+            RecordPaymentScreen(
+              periodId: state.pathParameters['periodId']!,
+              correctsTransactionId: state.uri.queryParameters['corrects'],
+            ),
+      ),
+      GoRoute(
+        path: '/owner/payments/:periodId',
+        builder: (BuildContext context, GoRouterState state) =>
+            PeriodDetailScreen(periodId: state.pathParameters['periodId']!),
+      ),
+      GoRoute(
+        path: '/owner/receivables',
+        builder: (BuildContext context, GoRouterState state) =>
+            const ClosedReceivablesScreen(),
+      ),
+      GoRoute(
+        path: '/owner/incidents/new',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OwnerCreateIncidentScreen(),
+      ),
+      GoRoute(
+        path: '/owner/incidents/:incidentId',
+        builder: (BuildContext context, GoRouterState state) =>
+            OwnerIncidentDetailScreen(
+              incidentId: state.pathParameters['incidentId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/owner/incidents',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OwnerIncidentsScreen(),
+      ),
+      GoRoute(
+        path: '/owner/room-conditions/new',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OwnerRoomConditionFormScreen(),
+      ),
+      GoRoute(
+        path: '/owner/room-conditions/:recordId/edit',
+        builder: (BuildContext context, GoRouterState state) =>
+            OwnerRoomConditionFormScreen(
+              recordId: state.pathParameters['recordId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/owner/room-conditions/:recordId',
+        builder: (BuildContext context, GoRouterState state) =>
+            OwnerRoomConditionDetailScreen(
+              recordId: state.pathParameters['recordId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/owner/room-conditions',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OwnerRoomConditionsScreen(),
+      ),
+      GoRoute(
+        path: '/owner/move-out-requests/:requestId',
+        builder: (BuildContext context, GoRouterState state) =>
+            OwnerMoveOutDetailScreen(
+              requestId: state.pathParameters['requestId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/owner/move-out-requests',
+        builder: (BuildContext context, GoRouterState state) =>
+            const OwnerMoveOutRequestsScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (BuildContext context, GoRouterState state) =>
+            const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (BuildContext context, GoRouterState state) =>
+            const ProfileSettingsScreen(),
+      ),
+      GoRoute(
         path: '/owner',
         builder: (BuildContext context, GoRouterState state) =>
             const OwnerShell(),
@@ -187,6 +281,8 @@ String? _redirect(AppSession session, String location) {
       return location == '/owner/onboarding' ? null : '/owner/onboarding';
     }
     if (location == '/owner' ||
+        location == '/notifications' ||
+        location == '/profile' ||
         (location.startsWith('/owner/') && location != '/owner/onboarding')) {
       return null;
     }
@@ -198,7 +294,12 @@ String? _redirect(AppSession session, String location) {
 
   // Active tenant (demo tenant or approved enrollment).
   if (profile.onboardingCompleted && enrollment == null) {
-    return location == '/tenant' ? null : '/tenant';
+    if (location == '/tenant' ||
+        location == '/notifications' ||
+        location == '/profile') {
+      return null;
+    }
+    return '/tenant';
   }
 
   // Newly registered tenant, no enrollment request yet.

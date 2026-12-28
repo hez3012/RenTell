@@ -127,6 +127,15 @@ class MockDatabase {
       monthlyRentCentavos: 450000,
       dueDay: 15,
     ),
+    const OccupancyGroup(
+      id: 'g5',
+      roomId: 'rB',
+      roomLabel: 'Unit B',
+      groupName: 'Cruz Family',
+      status: OccupancyStatus.closed,
+      monthlyRentCentavos: 320000,
+      dueDay: 20,
+    ),
   ];
 
   final List<BillingPeriod> periods = <BillingPeriod>[
@@ -189,6 +198,111 @@ class MockDatabase {
       amountDueCentavos: 450000,
       paidCentavos: 450000,
       status: PaymentStatus.fullyPaid,
+    ),
+    BillingPeriod(
+      id: 'bp6',
+      groupId: 'g5',
+      groupName: 'Cruz Family',
+      propertyName: 'Reyes Apartment',
+      roomLabel: 'Unit B',
+      periodLabel: 'October 2026',
+      dueDate: DateTime(2026, 10, 20),
+      amountDueCentavos: 320000,
+      paidCentavos: 120000,
+      status: PaymentStatus.overdue,
+    ),
+  ];
+
+  final List<PaymentTransaction> transactions = <PaymentTransaction>[
+    PaymentTransaction(
+      id: 'tx1',
+      billingPeriodId: 'bp1',
+      amountCentavos: 150000,
+      paymentReceivedAt: DateTime(2026, 12, 20, 10, 0),
+      recordedAt: DateTime(2026, 12, 20, 10, 5),
+    ),
+    PaymentTransaction(
+      id: 'tx2',
+      billingPeriodId: 'bp2',
+      amountCentavos: 300000,
+      paymentReceivedAt: DateTime(2026, 12, 3, 9, 30),
+      recordedAt: DateTime(2026, 12, 3, 9, 35),
+    ),
+    PaymentTransaction(
+      id: 'tx3',
+      billingPeriodId: 'bp5',
+      amountCentavos: 450000,
+      paymentReceivedAt: DateTime(2026, 12, 14, 15, 0),
+      recordedAt: DateTime(2026, 12, 14, 15, 10),
+    ),
+    PaymentTransaction(
+      id: 'tx4',
+      billingPeriodId: 'bp6',
+      amountCentavos: 120000,
+      paymentReceivedAt: DateTime(2026, 10, 18, 11, 0),
+      recordedAt: DateTime(2026, 10, 18, 11, 5),
+    ),
+  ];
+
+  final List<IncidentHistoryEntry> incidentHistory = <IncidentHistoryEntry>[
+    IncidentHistoryEntry(
+      id: 'ih1',
+      incidentId: 'inc1',
+      toStatus: IncidentStatus.submitted,
+      changedBy: 'Mika Santos',
+      changedAt: DateTime(2026, 12, 18, 14, 20),
+      note: 'Report submitted.',
+    ),
+    IncidentHistoryEntry(
+      id: 'ih2',
+      incidentId: 'inc1',
+      fromStatus: IncidentStatus.submitted,
+      toStatus: IncidentStatus.underReview,
+      changedBy: 'Owner',
+      changedAt: DateTime(2026, 12, 19, 9, 0),
+      note: 'Owner will inspect the faucet.',
+    ),
+    IncidentHistoryEntry(
+      id: 'ih3',
+      incidentId: 'inc1',
+      fromStatus: IncidentStatus.underReview,
+      toStatus: IncidentStatus.inProgress,
+      changedBy: 'Owner',
+      changedAt: DateTime(2026, 12, 20, 10, 0),
+      note: 'Plumber scheduled for Dec 22.',
+    ),
+    IncidentHistoryEntry(
+      id: 'ih4',
+      incidentId: 'inc2',
+      toStatus: IncidentStatus.submitted,
+      changedBy: 'Owner',
+      changedAt: DateTime(2026, 12, 20, 9, 10),
+      note: 'Report submitted.',
+    ),
+    IncidentHistoryEntry(
+      id: 'ih5',
+      incidentId: 'inc2',
+      fromStatus: IncidentStatus.submitted,
+      toStatus: IncidentStatus.underReview,
+      changedBy: 'Owner',
+      changedAt: DateTime(2026, 12, 21, 8, 30),
+      note: 'Checking with the previous occupants.',
+    ),
+    IncidentHistoryEntry(
+      id: 'ih6',
+      incidentId: 'inc3',
+      toStatus: IncidentStatus.submitted,
+      changedBy: 'Mika Santos',
+      changedAt: DateTime(2026, 12, 26, 18, 45),
+      note: 'Report submitted.',
+    ),
+    IncidentHistoryEntry(
+      id: 'ih7',
+      incidentId: 'inc4',
+      toStatus: IncidentStatus.submitted,
+      changedBy: 'Owner',
+      changedAt: DateTime(2026, 12, 22, 11, 0),
+      note: 'Report submitted.',
     ),
   ];
 
@@ -275,6 +389,96 @@ class MockDatabase {
       status: RoomConditionStatus.awaitingAcknowledgment,
       itemCount: 8,
       publishedAt: DateTime(2026, 12, 15, 10, 0),
+      generalNotes: 'Move-in inspection for Santos Family.',
+    ),
+    RoomConditionRecord(
+      id: 'rc2',
+      groupId: 'g2',
+      groupName: 'Dela Cruz Household',
+      roomLabel: 'Room 102',
+      status: RoomConditionStatus.acknowledged,
+      itemCount: 4,
+      publishedAt: DateTime(2026, 12, 1, 10, 0),
+      acknowledgedAt: DateTime(2026, 12, 2, 9, 15),
+      generalNotes: 'Move-in inspection for Dela Cruz Household.',
+      tenantNote: 'All items match what we saw at move-in.',
+    ),
+  ];
+
+  final List<RoomConditionItem> conditionItems = <RoomConditionItem>[
+    RoomConditionItem(
+      id: 'rci1',
+      recordId: 'rc1',
+      itemName: 'Electric fan',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci2',
+      recordId: 'rc1',
+      itemName: 'Wooden chair',
+      condition: RoomItemCondition.fair,
+      notes: 'Minor scratch on the seat.',
+    ),
+    RoomConditionItem(
+      id: 'rci3',
+      recordId: 'rc1',
+      itemName: 'Study table',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci4',
+      recordId: 'rc1',
+      itemName: 'CR door',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci5',
+      recordId: 'rc1',
+      itemName: 'Shower head',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci6',
+      recordId: 'rc1',
+      itemName: 'Window lock',
+      condition: RoomItemCondition.fair,
+      notes: 'A bit loose, still locks.',
+    ),
+    RoomConditionItem(
+      id: 'rci7',
+      recordId: 'rc1',
+      itemName: 'Wall (left side)',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci8',
+      recordId: 'rc1',
+      itemName: 'Mattress',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci9',
+      recordId: 'rc2',
+      itemName: 'Electric fan',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci10',
+      recordId: 'rc2',
+      itemName: 'Cabinet',
+      condition: RoomItemCondition.good,
+    ),
+    RoomConditionItem(
+      id: 'rci11',
+      recordId: 'rc2',
+      itemName: 'CR door',
+      condition: RoomItemCondition.fair,
+    ),
+    RoomConditionItem(
+      id: 'rci12',
+      recordId: 'rc2',
+      itemName: 'Window grills',
+      condition: RoomItemCondition.good,
     ),
   ];
 
@@ -335,6 +539,13 @@ class MockDatabase {
       tenantProfileId: 'tenant-1',
       displayName: 'Mika Santos',
       membershipType: MemberType.designated,
+      joinedAt: DateTime(2026, 10, 2),
+    ),
+    OccupancyMember(
+      id: 'm1b',
+      groupId: 'g1',
+      displayName: 'Jomar Santos',
+      membershipType: MemberType.additional,
       joinedAt: DateTime(2026, 10, 2),
     ),
     OccupancyMember(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -27,13 +28,11 @@ class OwnerDashboardTab extends StatefulWidget {
     required this.profile,
     required this.notifications,
     required this.onBell,
-    required this.onSoon,
   });
 
   final UserProfile profile;
   final List<AppNotification> notifications;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   State<OwnerDashboardTab> createState() => _OwnerDashboardTabState();
@@ -54,12 +53,21 @@ class _OwnerHomeData {
 }
 
 class _OwnerDashboardTabState extends State<OwnerDashboardTab> {
-  late final Future<_OwnerHomeData> _future;
+  late Future<_OwnerHomeData> _future;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+  }
+
+  Future<void> _openMoveOuts() async {
+    await context.push('/owner/move-out-requests');
+    if (mounted) {
+      setState(() {
+        _future = _load();
+      });
+    }
   }
 
   Future<_OwnerHomeData> _load() async {
@@ -263,7 +271,7 @@ class _OwnerDashboardTabState extends State<OwnerDashboardTab> {
                         SectionHeader(
                           title: 'Pending move-out requests',
                           actionLabel: 'See all',
-                          onAction: () => widget.onSoon('Move-out requests'),
+                          onAction: _openMoveOuts,
                         ),
                         if (pending.isEmpty)
                           AppCard(
@@ -279,8 +287,7 @@ class _OwnerDashboardTabState extends State<OwnerDashboardTab> {
                               padding: const EdgeInsets.only(bottom: 10),
                               child: _MoveOutCard(
                                 request: request,
-                                onTap: () =>
-                                    widget.onSoon('Move-out request review'),
+                                onTap: _openMoveOuts,
                               ),
                             ),
                           ),

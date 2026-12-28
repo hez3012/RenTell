@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/state/app_session.dart';
@@ -36,12 +37,9 @@ class _OwnerShellState extends State<OwnerShell> {
     setState(() => _notifications = items);
   }
 
-  void _comingSoon(String label) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$label — coming in the next build step.')),
-      );
+  Future<void> _openNotifications() async {
+    await context.push('/notifications');
+    if (mounted) await _loadNotifications();
   }
 
   @override
@@ -60,23 +58,14 @@ class _OwnerShellState extends State<OwnerShell> {
           OwnerDashboardTab(
             profile: profile,
             notifications: _notifications,
-            onBell: () => _comingSoon('Notifications center'),
-            onSoon: _comingSoon,
+            onBell: _openNotifications,
           ),
-          OwnerPropertiesTab(
-            unreadCount: unread,
-            onBell: () => _comingSoon('Notifications center'),
-          ),
-          OwnerPaymentsTab(
-            unreadCount: unread,
-            onBell: () => _comingSoon('Notifications center'),
-            onSoon: _comingSoon,
-          ),
+          OwnerPropertiesTab(unreadCount: unread, onBell: _openNotifications),
+          OwnerPaymentsTab(unreadCount: unread, onBell: _openNotifications),
           OwnerMoreTab(
             profile: profile,
             unreadCount: unread,
-            onBell: () => _comingSoon('Notifications center'),
-            onSoon: _comingSoon,
+            onBell: _openNotifications,
           ),
         ],
       ),

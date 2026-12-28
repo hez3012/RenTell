@@ -65,6 +65,15 @@ StatusTone _groupTone(OccupancyStatus status) => switch (status) {
   OccupancyStatus.cancelled => StatusTone.danger,
 };
 
+String _initialsOf(String name) {
+  return name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .take(2)
+      .map((String p) => p.isEmpty ? '' : p[0].toUpperCase())
+      .join();
+}
+
 class _GroupDetailScreenState extends State<GroupDetailScreen> {
   late Future<_GroupDetailData> _future;
   bool _busy = false;
@@ -151,7 +160,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         return;
       }
       final Future<_GroupDetailData> next = _load();
-      setState(() => _future = next);
+      setState(() {
+        _future = next;
+      });
       await next;
       if (message != null && mounted) _snack(message);
     } catch (error) {
@@ -280,6 +291,118 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       );
       return 'Occupancy group closed — ${data.room.label} is available again.';
     }, popOnSuccess: true);
+  }
+
+  Future<void> _removeMember(
+    OccupancyMember member,
+    _GroupDetailData data,
+  ) async {
+    final bool confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Remove member?',
+      message:
+          'Remove ${member.displayName} from ${data.group.groupName}? Their individual occupancy membership ends now. Shared billing and history are preserved.',
+      confirmLabel: 'Remove member',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await _perform(() async {
+      await context.read<OccupancyRepository>().removeMember(member.id);
+      return '${member.displayName} removed from the group.';
+    });
+  }
+
+  Future<void> _replaceDesignatedTenant(_GroupDetailData data) async {
+    final List<OccupancyMember> activeMembers = data.members
+        .where((OccupancyMember m) => m.isActive)
+        .toList();
+    OccupancyMember? current;
+    for (final OccupancyMember member in activeMembers) {
+      if (member.membershipType == MemberType.designated) {
+        current = member;
+        break;
+      }
+    }
+    final List<OccupancyMember> candidates = activeMembers
+        .where((OccupancyMember m) => m.membershipType == MemberType.additional)
+        .toList();
+    if (current == null || candidates.isEmpty) return;
+    final OccupancyMember leaving = current;
+
+    final String? newId = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => SimpleDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Replace Designated Tenant',
+          style: AppTypography.h2.copyWith(fontSize: 18),
+        ),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Choose an active Additional Tenant to become the new Designated Tenant. ${leaving.displayName}’s membership will end.',
+              style: AppTypography.bodySmall.copyWith(height: 1.4),
+            ),
+          ),
+          for (final OccupancyMember candidate in candidates)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(candidate.id),
+              child: Row(
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: AppColors.limeSoft,
+                    child: Text(
+                      _initialsOf(candidate.displayName),
+                      style: const TextStyle(
+                        fontFamily: AppTypography.family,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.cyberInk,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      candidate.displayName,
+                      style: AppTypography.title.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(
+                fontFamily: AppTypography.family,
+                fontWeight: FontWeight.w700,
+                color: AppColors.olive,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (newId == null || !mounted) return;
+    final OccupancyMember replacement = candidates.firstWhere(
+      (OccupancyMember m) => m.id == newId,
+    );
+    await _perform(() async {
+      await context.read<OccupancyRepository>().replaceDesignatedTenant(
+        groupId: widget.groupId,
+        leavingMemberId: leaving.id,
+        newDesignatedMemberId: replacement.id,
+      );
+      return '${replacement.displayName} is now the Designated Tenant. ${leaving.displayName}’s membership ended.';
+    });
   }
 
   @override
@@ -451,11 +574,43 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 children: <Widget>[
                   for (int i = 0; i < data.members.length; i++) ...<Widget>[
                     if (i > 0) const Divider(height: 1),
-                    _MemberRow(member: data.members[i]),
+                    _MemberRow(
+                      member: data.members[i],
+                      onRemove:
+                          isActive &&
+                              data.members[i].isActive &&
+                              data.members[i].membershipType ==
+                                  MemberType.additional
+                          ? () => _removeMember(data.members[i], data)
+                          : null,
+                    ),
                   ],
                 ],
               ),
             ),
+          if (isActive &&
+              activeMembers.any(
+                (OccupancyMember m) =>
+                    m.membershipType == MemberType.designated,
+              ) &&
+              activeMembers.any(
+                (OccupancyMember m) =>
+                    m.membershipType == MemberType.additional,
+              )) ...<Widget>[
+            const SizedBox(height: 10),
+            AppButton(
+              label: 'Replace Designated Tenant',
+              icon: Icons.swap_horiz_rounded,
+              variant: AppButtonVariant.secondary,
+              expand: true,
+              onPressed: _busy ? null : () => _replaceDesignatedTenant(data),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Ends the current Designated Tenant’s membership and promotes an active Additional Tenant in the same atomic step.',
+              style: AppTypography.bodySmall.copyWith(height: 1.45),
+            ),
+          ],
           const SectionHeader(title: 'Invitations'),
           if (activeInvitations.isNotEmpty)
             for (final Invitation invitation in activeInvitations) ...<Widget>[
@@ -639,19 +794,21 @@ class _WarningBox extends StatelessWidget {
 }
 
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member});
+  const _MemberRow({required this.member, this.onRemove});
 
   final OccupancyMember member;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final bool designated = member.membershipType == MemberType.designated;
-    final String initials = member.displayName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .take(2)
-        .map((String p) => p.isEmpty ? '' : p[0].toUpperCase())
-        .join();
+    final bool active = member.isActive;
+    final String roleLabel = active
+        ? (designated ? 'Designated Tenant' : 'Additional Tenant')
+        : (designated
+              ? 'Former Designated Tenant'
+              : 'Former Additional Tenant');
+    final String initials = _initialsOf(member.displayName);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
@@ -695,23 +852,42 @@ class _MemberRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: designated
+              color: !active
+                  ? AppColors.surfaceVariant
+                  : designated
                   ? AppColors.limeCream
                   : AppColors.surfaceVariant,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
-              designated ? 'Designated Tenant' : 'Additional Tenant',
+              roleLabel,
               style: TextStyle(
                 fontFamily: AppTypography.family,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                color: designated
+                color: active && designated
                     ? AppColors.forestDeep
                     : AppColors.textSecondary,
               ),
             ),
           ),
+          if (onRemove != null) ...<Widget>[
+            const SizedBox(width: 2),
+            IconButton(
+              tooltip: 'Remove member',
+              onPressed: onRemove,
+              style: IconButton.styleFrom(
+                minimumSize: const Size(34, 34),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(
+                Icons.person_remove_outlined,
+                size: 19,
+                color: AppColors.dangerText,
+              ),
+            ),
+          ],
         ],
       ),
     );

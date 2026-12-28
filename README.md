@@ -25,7 +25,6 @@ Boarding house information — tenant details, room conditions, payment records,
 - **Two-way incident and concern reporting** — Owner and Tenant reports with optional photos and status tracking
 - **Concern and resolution tracking** — Submitted → Under Review → In Progress → Resolved
 - **Tenant history and archiving** — closed occupancy groups preserve history; former tenants retain read-only access to their historical billing records
-- **AI-assisted complaint analysis** — optional supporting tool only (not core functionality)
 
 RenTell does **not** process online payments, transfer funds, or replace rental contracts.
 
@@ -55,8 +54,9 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 - ✅ Router with auth/role/onboarding/enrollment guards; Splash, Welcome/Role, Owner shell (Home · Properties · Payments · More), Tenant shell (Home · Payments · Reports · More)
 - ✅ **Auth & onboarding flows (mock):** Login with demo quick access, Forgot Password OTP UI, Owner/Tenant registration with password policy checklist, profile setup, Owner onboarding wizard (first property & room creation), Tenant invitation code → enrollment request → pending-verification screen
 - ✅ **Owner feature screens (batch 1, mock):** Properties & Rooms management (create/edit/archive/restore/delete with guard rails), Occupancy Group setup/detail (alias, rent, due day, members, cancel setup / close group with warnings), Invitations (generate/copy/revoke/regenerate, 7-day expiry, history), Enrollment request review (accept/reject; accepting the first Setup enrollee activates the group), plus end-to-end mocked tenant enrollment flow
-- ✅ 15 tests (8 widget + 7 repository) passing, `flutter analyze` clean, debug APK builds & runs on the Huawei Nova 7i
-- ⏳ Next (owner batch 2): Payments (record payment modal, void/replace, receivables), Incidents + status updates, Room conditions builder/publish, Move-out review, Notifications center, Profile/Settings — then Tenant feature screens and Supabase backend integration
+- ✅ **Owner feature screens (batch 2, mock):** Payments (billing period ledger, record payment with confirmation summary + disabled-while-processing guard, void + replacement with written reason, closed-group receivables), Incidents (filterable list, report form, detail with timeline and forward-only status updates requiring resolution details), Room conditions (item builder up to 50 items, draft/publish, acknowledgment status), Move-out review (approve/adjust schedule, reject/cancel with written reason), member management (remove active Additional Tenant, replace Designated Tenant), Notifications center (read/unread persistence + mark all read), Profile & settings (name/contact update, sign out); shared routes work for both roles
+- ✅ 30 tests (13 widget + 17 repository) passing, `flutter analyze` clean, debug APK builds & runs on the Huawei Nova 7i
+- ⏳ Next: Tenant feature screens (shared ledger detail, incident submission/detail, room condition acknowledgment, move-out request flow, notifications, profile) — then Supabase backend integration
 
 Reference documents (concept paper and installation guide) are in [`docs/reference/`](docs/reference/).
 

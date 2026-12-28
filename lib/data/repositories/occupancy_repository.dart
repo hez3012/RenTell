@@ -42,4 +42,26 @@ abstract class OccupancyRepository {
   Future<List<MoveOutRequest>> getMoveOutRequestsForOwner(String ownerId);
 
   Future<List<MoveOutRequest>> getMoveOutRequestsForGroup(String groupId);
+
+  Future<MoveOutRequest?> getMoveOutRequestById(String requestId);
+
+  Future<MoveOutRequest> reviewMoveOutRequest(
+    String requestId, {
+    required bool approve,
+    DateTime? approvedDepartureAt,
+    String? rejectionReason,
+  });
+
+  Future<MoveOutRequest> cancelApprovedMoveOut(
+    String requestId, {
+    required String reason,
+  });
+
+  Future<void> removeMember(String memberId);
+
+  Future<void> replaceDesignatedTenant({
+    required String groupId,
+    required String leavingMemberId,
+    required String newDesignatedMemberId,
+  });
 }

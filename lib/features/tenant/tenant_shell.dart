@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/state/app_session.dart';
@@ -36,6 +37,11 @@ class _TenantShellState extends State<TenantShell> {
     setState(() => _notifications = items);
   }
 
+  Future<void> _openNotifications() async {
+    await context.push('/notifications');
+    if (mounted) await _loadNotifications();
+  }
+
   void _comingSoon(String label) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -60,25 +66,25 @@ class _TenantShellState extends State<TenantShell> {
           TenantDashboardTab(
             profile: profile,
             notifications: _notifications,
-            onBell: () => _comingSoon('Notifications center'),
+            onBell: _openNotifications,
             onSoon: _comingSoon,
           ),
           TenantPaymentsTab(
             profile: profile,
             unreadCount: unread,
-            onBell: () => _comingSoon('Notifications center'),
+            onBell: _openNotifications,
             onSoon: _comingSoon,
           ),
           TenantReportsTab(
             profile: profile,
             unreadCount: unread,
-            onBell: () => _comingSoon('Notifications center'),
+            onBell: _openNotifications,
             onSoon: _comingSoon,
           ),
           TenantMoreTab(
             profile: profile,
             unreadCount: unread,
-            onBell: () => _comingSoon('Notifications center'),
+            onBell: _openNotifications,
             onSoon: _comingSoon,
           ),
         ],
