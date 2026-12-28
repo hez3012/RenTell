@@ -24,4 +24,20 @@ class Room {
   final String? description;
   final RoomAvailability availability;
   final bool archived;
+
+  Room copyWith({
+    String? label,
+    String? description,
+    RoomAvailability? availability,
+    bool? archived,
+  }) {
+    return Room(
+      id: id,
+      propertyId: propertyId,
+      label: label ?? this.label,
+      description: description ?? this.description,
+      availability: availability ?? this.availability,
+      archived: archived ?? this.archived,
+    );
+  }
 }

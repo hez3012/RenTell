@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/billing.dart';
+import '../../data/models/enrollment_request.dart';
 import '../../data/models/incident.dart';
+import '../../data/models/invitation.dart';
 import '../../data/models/move_out_request.dart';
+import '../../data/models/room.dart';
 import '../../data/models/room_condition.dart';
 import '../widgets/status_pill.dart';
 
@@ -45,3 +48,25 @@ StatusTone conditionTone(RoomConditionStatus status) => switch (status) {
   RoomConditionStatus.acknowledged => StatusTone.success,
   RoomConditionStatus.unacknowledgedClosed => StatusTone.danger,
 };
+
+StatusTone roomAvailabilityTone(RoomAvailability availability) =>
+    switch (availability) {
+      RoomAvailability.vacant => StatusTone.neutral,
+      RoomAvailability.reserved => StatusTone.warning,
+      RoomAvailability.occupied => StatusTone.success,
+    };
+
+StatusTone invitationTone(InvitationStatus status) => switch (status) {
+  InvitationStatus.active => StatusTone.success,
+  InvitationStatus.used => StatusTone.neutral,
+  InvitationStatus.revoked => StatusTone.danger,
+  InvitationStatus.expired => StatusTone.neutral,
+};
+
+StatusTone enrollmentRequestTone(EnrollmentRequestStatus status) =>
+    switch (status) {
+      EnrollmentRequestStatus.pending => StatusTone.warning,
+      EnrollmentRequestStatus.accepted => StatusTone.success,
+      EnrollmentRequestStatus.rejected => StatusTone.danger,
+      EnrollmentRequestStatus.cancelled => StatusTone.neutral,
+    };

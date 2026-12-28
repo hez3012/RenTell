@@ -34,11 +34,13 @@ class TenantEnrollmentInfo {
 
 class InvitationPreview {
   const InvitationPreview({
+    required this.invitationId,
     required this.propertyName,
     required this.roomLabel,
     required this.groupName,
   });
 
+  final String invitationId;
   final String propertyName;
   final String roomLabel;
   final String groupName;

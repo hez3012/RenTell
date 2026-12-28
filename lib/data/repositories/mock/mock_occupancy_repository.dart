@@ -1,6 +1,14 @@
+import 'dart:math';
+
+import '../../models/enrollment_request.dart';
+import '../../models/invitation.dart';
 import '../../models/move_out_request.dart';
 import '../../models/occupancy_group.dart';
+import '../../models/occupancy_member.dart';
+import '../../models/property.dart';
+import '../../models/room.dart';
 import '../occupancy_repository.dart';
+import '../repository_exception.dart';
 import 'mock_database.dart';
 
 class MockOccupancyRepository implements OccupancyRepository {
@@ -8,10 +16,23 @@ class MockOccupancyRepository implements OccupancyRepository {
 
   final MockDatabase _db;
 
+  static const String _codeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  Future<void> _delay([int milliseconds = 250]) =>
+      Future<void>.delayed(Duration(milliseconds: milliseconds));
+
   @override
   Future<List<OccupancyGroup>> getGroupsForOwner(String ownerId) async {
     final List<String> ids = _db.groupIdsForOwner(ownerId);
     return _db.groups.where((OccupancyGroup g) => ids.contains(g.id)).toList();
+  }
+
+  @override
+  Future<OccupancyGroup?> getGroupById(String groupId) async {
+    for (final OccupancyGroup group in _db.groups) {
+      if (group.id == groupId) return group;
+    }
+    return null;
   }
 
   @override
@@ -28,11 +49,285 @@ class MockOccupancyRepository implements OccupancyRepository {
 
   @override
   Future<OccupancyGroup?> getActiveGroupForTenant(String tenantId) async {
-    if (tenantId != _db.tenantId) return null;
-    for (final OccupancyGroup group in _db.groups) {
-      if (group.id == _db.tenantGroupId) return group;
+    for (final OccupancyMember member in _db.members) {
+      if (member.tenantProfileId == tenantId && member.isActive) {
+        for (final OccupancyGroup group in _db.groups) {
+          if (group.id == member.groupId &&
+              group.status == OccupancyStatus.active) {
+            return group;
+          }
+        }
+      }
     }
     return null;
+  }
+
+  @override
+  Future<List<OccupancyMember>> getMembersForGroup(String groupId) async {
+    return _db.members
+        .where((OccupancyMember m) => m.groupId == groupId)
+        .toList();
+  }
+
+  @override
+  Future<OccupancyGroup> createOccupancyGroup({
+    required String roomId,
+    required String groupName,
+    required int monthlyRentCentavos,
+    required int dueDay,
+  }) async {
+    await _delay(350);
+    final String trimmedName = groupName.trim();
+    if (trimmedName.isEmpty) {
+      throw const RepositoryException('Group alias is required.');
+    }
+    if (monthlyRentCentavos <= 0) {
+      throw const RepositoryException('Monthly rent must be greater than ₱0.');
+    }
+    if (dueDay < 1 || dueDay > 31) {
+      throw const RepositoryException('Due day must be between 1 and 31.');
+    }
+    final int roomIndex = _db.rooms.indexWhere((Room r) => r.id == roomId);
+    if (roomIndex == -1) {
+      throw const RepositoryException('Room no longer exists.');
+    }
+    final Room room = _db.rooms[roomIndex];
+    if (room.archived) {
+      throw const RepositoryException(
+        'Archived rooms cannot receive a new occupancy group.',
+      );
+    }
+    final Property? property = _propertyById(room.propertyId);
+    if (property == null || property.status == PropertyStatus.archived) {
+      throw const RepositoryException(
+        'Rooms of archived properties cannot receive a new occupancy group.',
+      );
+    }
+    final bool alreadyBusy = _db.groups.any(
+      (OccupancyGroup g) =>
+          g.roomId == roomId &&
+          (g.status == OccupancyStatus.setup ||
+              g.status == OccupancyStatus.active),
+    );
+    if (alreadyBusy || room.availability != RoomAvailability.vacant) {
+      throw const RepositoryException(
+        'This room already has an active or setup occupancy group.',
+      );
+    }
+    final OccupancyGroup group = OccupancyGroup(
+      id: 'g-${DateTime.now().microsecondsSinceEpoch}',
+      roomId: roomId,
+      roomLabel: room.label,
+      groupName: trimmedName,
+      status: OccupancyStatus.setup,
+      monthlyRentCentavos: monthlyRentCentavos,
+      dueDay: dueDay,
+    );
+    _db.groups.add(group);
+    _db.rooms[roomIndex] = _copyRoom(
+      room,
+      availability: RoomAvailability.reserved,
+    );
+    return group;
+  }
+
+  @override
+  Future<void> cancelGroupSetup(String groupId) async {
+    await _delay(250);
+    final int groupIndex = _db.groups.indexWhere(
+      (OccupancyGroup g) => g.id == groupId,
+    );
+    if (groupIndex == -1) {
+      throw const RepositoryException('Occupancy group no longer exists.');
+    }
+    final OccupancyGroup group = _db.groups[groupIndex];
+    if (group.status != OccupancyStatus.setup) {
+      throw const RepositoryException('Only a setup group can be cancelled.');
+    }
+    _db.groups[groupIndex] = group.copyWith(status: OccupancyStatus.cancelled);
+    _revokeActiveInvitations(groupId);
+    _freeRoomIfNoActiveGroup(group.roomId);
+  }
+
+  @override
+  Future<void> closeOccupancyGroup(String groupId) async {
+    await _delay(350);
+    final int groupIndex = _db.groups.indexWhere(
+      (OccupancyGroup g) => g.id == groupId,
+    );
+    if (groupIndex == -1) {
+      throw const RepositoryException('Occupancy group no longer exists.');
+    }
+    final OccupancyGroup group = _db.groups[groupIndex];
+    if (group.status != OccupancyStatus.active) {
+      throw const RepositoryException('Only an active group can be closed.');
+    }
+    final DateTime now = DateTime.now();
+    _db.groups[groupIndex] = group.copyWith(status: OccupancyStatus.closed);
+    for (int i = 0; i < _db.members.length; i++) {
+      final OccupancyMember member = _db.members[i];
+      if (member.groupId == groupId && member.isActive) {
+        _db.members[i] = member.copyWith(leftAt: now);
+      }
+    }
+    _revokeActiveInvitations(groupId);
+    for (int i = 0; i < _db.enrollmentRequests.length; i++) {
+      final EnrollmentRequest request = _db.enrollmentRequests[i];
+      if (request.groupId == groupId &&
+          request.status == EnrollmentRequestStatus.pending) {
+        _db.enrollmentRequests[i] = request.copyWith(
+          status: EnrollmentRequestStatus.cancelled,
+          reviewedAt: now,
+        );
+      }
+    }
+    _freeRoomIfNoActiveGroup(group.roomId);
+  }
+
+  @override
+  Future<List<Invitation>> getInvitationsForGroup(String groupId) async {
+    await _delay(100);
+    _expireInvitations();
+    return _db.invitations
+        .where((Invitation i) => i.groupId == groupId)
+        .toList()
+      ..sort(
+        (Invitation a, Invitation b) => b.createdAt.compareTo(a.createdAt),
+      );
+  }
+
+  @override
+  Future<Invitation> generateInvitation(String groupId) async {
+    await _delay(300);
+    final OccupancyGroup? group = await getGroupById(groupId);
+    if (group == null) {
+      throw const RepositoryException('Occupancy group no longer exists.');
+    }
+    if (group.status != OccupancyStatus.setup &&
+        group.status != OccupancyStatus.active) {
+      throw const RepositoryException(
+        'Invitations can only be generated for setup or active groups.',
+      );
+    }
+    final DateTime now = DateTime.now();
+    if (group.status == OccupancyStatus.setup) {
+      _revokeActiveInvitations(groupId);
+    }
+    final Invitation invitation = Invitation(
+      id: 'inv-${now.microsecondsSinceEpoch}',
+      groupId: groupId,
+      code: _generateUniqueCode(),
+      status: InvitationStatus.active,
+      createdAt: now,
+      expiresAt: now.add(const Duration(days: 7)),
+    );
+    _db.invitations.add(invitation);
+    return invitation;
+  }
+
+  @override
+  Future<void> revokeInvitation(String invitationId) async {
+    await _delay(200);
+    final int index = _db.invitations.indexWhere(
+      (Invitation i) => i.id == invitationId,
+    );
+    if (index == -1) {
+      throw const RepositoryException('Invitation no longer exists.');
+    }
+    final Invitation invitation = _db.invitations[index];
+    if (invitation.status != InvitationStatus.active) {
+      throw const RepositoryException(
+        'Only active invitations can be revoked.',
+      );
+    }
+    _db.invitations[index] = invitation.copyWith(
+      status: InvitationStatus.revoked,
+      revokedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<List<EnrollmentRequest>> getEnrollmentRequestsForGroup(
+    String groupId,
+  ) async {
+    await _delay(100);
+    return _db.enrollmentRequests
+        .where((EnrollmentRequest r) => r.groupId == groupId)
+        .toList()
+      ..sort(
+        (EnrollmentRequest a, EnrollmentRequest b) =>
+            b.createdAt.compareTo(a.createdAt),
+      );
+  }
+
+  @override
+  Future<void> reviewEnrollmentRequest(
+    String requestId, {
+    required bool accept,
+  }) async {
+    await _delay(350);
+    final int requestIndex = _db.enrollmentRequests.indexWhere(
+      (EnrollmentRequest r) => r.id == requestId,
+    );
+    if (requestIndex == -1) {
+      throw const RepositoryException('Enrollment request no longer exists.');
+    }
+    final EnrollmentRequest request = _db.enrollmentRequests[requestIndex];
+    if (request.status != EnrollmentRequestStatus.pending) {
+      throw const RepositoryException(
+        'This enrollment request has already been reviewed.',
+      );
+    }
+    final int groupIndex = _db.groups.indexWhere(
+      (OccupancyGroup g) => g.id == request.groupId,
+    );
+    if (groupIndex == -1) {
+      throw const RepositoryException('Occupancy group no longer exists.');
+    }
+    final OccupancyGroup group = _db.groups[groupIndex];
+    if (group.status != OccupancyStatus.setup &&
+        group.status != OccupancyStatus.active) {
+      throw const RepositoryException(
+        'This occupancy group is no longer accepting members.',
+      );
+    }
+    final DateTime now = DateTime.now();
+    if (!accept) {
+      _db.enrollmentRequests[requestIndex] = request.copyWith(
+        status: EnrollmentRequestStatus.rejected,
+        reviewedAt: now,
+      );
+      return;
+    }
+
+    MemberType membershipType = MemberType.additional;
+    if (group.status == OccupancyStatus.setup) {
+      membershipType = MemberType.designated;
+      _db.groups[groupIndex] = group.copyWith(status: OccupancyStatus.active);
+      final int roomIndex = _db.rooms.indexWhere(
+        (Room r) => r.id == group.roomId,
+      );
+      if (roomIndex != -1) {
+        _db.rooms[roomIndex] = _copyRoom(
+          _db.rooms[roomIndex],
+          availability: RoomAvailability.occupied,
+        );
+      }
+    }
+    _db.members.add(
+      OccupancyMember(
+        id: 'mem-${now.microsecondsSinceEpoch}',
+        groupId: group.id,
+        tenantProfileId: request.tenantProfileId,
+        displayName: request.tenantName,
+        membershipType: membershipType,
+        joinedAt: now,
+      ),
+    );
+    _db.enrollmentRequests[requestIndex] = request.copyWith(
+      status: EnrollmentRequestStatus.accepted,
+      reviewedAt: now,
+    );
   }
 
   @override
@@ -52,5 +347,81 @@ class MockOccupancyRepository implements OccupancyRepository {
     return _db.moveOutRequests
         .where((MoveOutRequest r) => r.groupId == groupId)
         .toList();
+  }
+
+  // ---- helpers ----
+
+  Property? _propertyById(String id) {
+    for (final Property property in _db.properties) {
+      if (property.id == id) return property;
+    }
+    return null;
+  }
+
+  Room _copyRoom(Room room, {RoomAvailability? availability, bool? archived}) {
+    return Room(
+      id: room.id,
+      propertyId: room.propertyId,
+      label: room.label,
+      description: room.description,
+      availability: availability ?? room.availability,
+      archived: archived ?? room.archived,
+    );
+  }
+
+  void _revokeActiveInvitations(String groupId) {
+    final DateTime now = DateTime.now();
+    for (int i = 0; i < _db.invitations.length; i++) {
+      final Invitation invitation = _db.invitations[i];
+      if (invitation.groupId == groupId &&
+          invitation.status == InvitationStatus.active) {
+        _db.invitations[i] = invitation.copyWith(
+          status: InvitationStatus.revoked,
+          revokedAt: now,
+        );
+      }
+    }
+  }
+
+  void _expireInvitations() {
+    final DateTime now = DateTime.now();
+    for (int i = 0; i < _db.invitations.length; i++) {
+      final Invitation invitation = _db.invitations[i];
+      if (invitation.status == InvitationStatus.active &&
+          !invitation.expiresAt.isAfter(now)) {
+        _db.invitations[i] = invitation.copyWith(
+          status: InvitationStatus.expired,
+        );
+      }
+    }
+  }
+
+  void _freeRoomIfNoActiveGroup(String roomId) {
+    final bool stillBusy = _db.groups.any(
+      (OccupancyGroup g) =>
+          g.roomId == roomId &&
+          (g.status == OccupancyStatus.setup ||
+              g.status == OccupancyStatus.active),
+    );
+    if (stillBusy) return;
+    final int roomIndex = _db.rooms.indexWhere((Room r) => r.id == roomId);
+    if (roomIndex != -1) {
+      _db.rooms[roomIndex] = _copyRoom(
+        _db.rooms[roomIndex],
+        availability: RoomAvailability.vacant,
+      );
+    }
+  }
+
+  String _generateUniqueCode() {
+    final Random random = Random.secure();
+    String code;
+    do {
+      code = List<String>.generate(
+        8,
+        (_) => _codeAlphabet[random.nextInt(_codeAlphabet.length)],
+      ).join();
+    } while (_db.invitations.any((Invitation i) => i.code == code));
+    return code;
   }
 }

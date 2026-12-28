@@ -33,4 +33,49 @@ class AppFormat {
     if (diff.inDays < 7) return '${diff.inDays}d ago';
     return date(value);
   }
+
+  /// Parses a peso input like "3,000" or "3000.50" into integer centavos.
+  /// Returns null if invalid or zero.
+  static int? parsePesoToCentavos(String input) {
+    final String cleaned = input.replaceAll(RegExp(r'[₱,\s]'), '');
+    if (cleaned.isEmpty) return null;
+    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(cleaned)) return null;
+    final List<String> parts = cleaned.split('.');
+    final int? pesos = int.tryParse(parts[0]);
+    if (pesos == null) return null;
+    final String centsText = parts.length > 1
+        ? parts[1].padRight(2, '0')
+        : '00';
+    final int cents = int.tryParse(centsText) ?? 0;
+    final int total = pesos * 100 + cents;
+    return total > 0 ? total : null;
+  }
+
+  /// Formats an 8-character normalized invitation code as XXXX-XXXX.
+  static String formatInvitationCode(String code) {
+    final String normalized = code.toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '',
+    );
+    if (normalized.length == 8) {
+      return '${normalized.substring(0, 4)}-${normalized.substring(4)}';
+    }
+    return normalized;
+  }
+
+  /// 1 -> 1st, 2 -> 2nd, 11 -> 11th, 22 -> 22nd.
+  static String ordinal(int number) {
+    final int mod100 = number % 100;
+    if (mod100 >= 11 && mod100 <= 13) return '${number}th';
+    switch (number % 10) {
+      case 1:
+        return '${number}st';
+      case 2:
+        return '${number}nd';
+      case 3:
+        return '${number}rd';
+      default:
+        return '${number}th';
+    }
+  }
 }

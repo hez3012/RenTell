@@ -27,4 +27,21 @@ class OccupancyGroup {
   final OccupancyStatus status;
   final int monthlyRentCentavos;
   final int dueDay;
+
+  OccupancyGroup copyWith({
+    String? groupName,
+    OccupancyStatus? status,
+    int? monthlyRentCentavos,
+    int? dueDay,
+  }) {
+    return OccupancyGroup(
+      id: id,
+      roomId: roomId,
+      roomLabel: roomLabel,
+      groupName: groupName ?? this.groupName,
+      status: status ?? this.status,
+      monthlyRentCentavos: monthlyRentCentavos ?? this.monthlyRentCentavos,
+      dueDay: dueDay ?? this.dueDay,
+    );
+  }
 }

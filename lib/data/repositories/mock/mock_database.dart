@@ -1,8 +1,11 @@
 import '../../models/app_notification.dart';
 import '../../models/billing.dart';
+import '../../models/enrollment_request.dart';
 import '../../models/incident.dart';
+import '../../models/invitation.dart';
 import '../../models/move_out_request.dart';
 import '../../models/occupancy_group.dart';
+import '../../models/occupancy_member.dart';
 import '../../models/property.dart';
 import '../../models/room.dart';
 import '../../models/room_condition.dart';
@@ -324,6 +327,52 @@ class MockDatabase {
       isRead: true,
     ),
   ];
+
+  final List<OccupancyMember> members = <OccupancyMember>[
+    OccupancyMember(
+      id: 'm1',
+      groupId: 'g1',
+      tenantProfileId: 'tenant-1',
+      displayName: 'Mika Santos',
+      membershipType: MemberType.designated,
+      joinedAt: DateTime(2026, 10, 2),
+    ),
+    OccupancyMember(
+      id: 'm2',
+      groupId: 'g2',
+      displayName: 'Ana Dela Cruz',
+      membershipType: MemberType.designated,
+      joinedAt: DateTime(2026, 9, 1),
+    ),
+    OccupancyMember(
+      id: 'm4',
+      groupId: 'g4',
+      displayName: 'Lorna Bautista',
+      membershipType: MemberType.designated,
+      joinedAt: DateTime(2026, 8, 15),
+    ),
+  ];
+
+  final List<Invitation> invitations = <Invitation>[
+    Invitation(
+      id: 'inv-demo',
+      groupId: 'g1',
+      code: 'K7M4P9QX',
+      status: InvitationStatus.active,
+      createdAt: DateTime(2026, 12, 20, 9, 0),
+      expiresAt: DateTime(2035, 1, 1),
+    ),
+    Invitation(
+      id: 'inv-lim',
+      groupId: 'g3',
+      code: 'H8N3T6W2',
+      status: InvitationStatus.active,
+      createdAt: DateTime(2026, 12, 21, 9, 0),
+      expiresAt: DateTime(2035, 1, 1),
+    ),
+  ];
+
+  final List<EnrollmentRequest> enrollmentRequests = <EnrollmentRequest>[];
 
   List<String> groupIdsForOwner(String ownerId) {
     final List<String> propertyIds = properties

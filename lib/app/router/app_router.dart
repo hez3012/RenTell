@@ -8,8 +8,14 @@ import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_setup_screen.dart';
 import '../../features/auth/register_role_screen.dart';
+import '../../features/owner/groups/group_detail_screen.dart';
+import '../../features/owner/groups/group_setup_screen.dart';
 import '../../features/owner/onboarding/owner_onboarding_screen.dart';
 import '../../features/owner/owner_shell.dart';
+import '../../features/owner/properties/property_detail_screen.dart';
+import '../../features/owner/properties/property_form_screen.dart';
+import '../../features/owner/rooms/room_detail_screen.dart';
+import '../../features/owner/rooms/room_form_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/tenant/onboarding/tenant_enrollment_info_screen.dart';
 import '../../features/tenant/onboarding/tenant_enrollment_status_screen.dart';
@@ -69,6 +75,48 @@ GoRouter createAppRouter(AppSession session) {
         path: '/owner/onboarding',
         builder: (BuildContext context, GoRouterState state) =>
             const OwnerOnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/owner/properties/new',
+        builder: (BuildContext context, GoRouterState state) =>
+            const PropertyFormScreen(),
+      ),
+      GoRoute(
+        path: '/owner/properties/:propertyId/rooms/new',
+        builder: (BuildContext context, GoRouterState state) =>
+            RoomFormScreen(propertyId: state.pathParameters['propertyId']),
+      ),
+      GoRoute(
+        path: '/owner/properties/:propertyId/edit',
+        builder: (BuildContext context, GoRouterState state) =>
+            PropertyFormScreen(propertyId: state.pathParameters['propertyId']),
+      ),
+      GoRoute(
+        path: '/owner/properties/:propertyId',
+        builder: (BuildContext context, GoRouterState state) =>
+            PropertyDetailScreen(
+              propertyId: state.pathParameters['propertyId']!,
+            ),
+      ),
+      GoRoute(
+        path: '/owner/rooms/:roomId/edit',
+        builder: (BuildContext context, GoRouterState state) =>
+            RoomFormScreen(roomId: state.pathParameters['roomId']),
+      ),
+      GoRoute(
+        path: '/owner/rooms/:roomId/setup-group',
+        builder: (BuildContext context, GoRouterState state) =>
+            GroupSetupScreen(roomId: state.pathParameters['roomId']!),
+      ),
+      GoRoute(
+        path: '/owner/rooms/:roomId',
+        builder: (BuildContext context, GoRouterState state) =>
+            RoomDetailScreen(roomId: state.pathParameters['roomId']!),
+      ),
+      GoRoute(
+        path: '/owner/groups/:groupId',
+        builder: (BuildContext context, GoRouterState state) =>
+            GroupDetailScreen(groupId: state.pathParameters['groupId']!),
       ),
       GoRoute(
         path: '/owner',
@@ -138,7 +186,11 @@ String? _redirect(AppSession session, String location) {
     if (!profile.onboardingCompleted) {
       return location == '/owner/onboarding' ? null : '/owner/onboarding';
     }
-    return location == '/owner' ? null : '/owner';
+    if (location == '/owner' ||
+        (location.startsWith('/owner/') && location != '/owner/onboarding')) {
+      return null;
+    }
+    return '/owner';
   }
 
   // ---- Tenant ----

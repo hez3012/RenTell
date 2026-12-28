@@ -1,12 +1,43 @@
+import '../models/enrollment_request.dart';
+import '../models/invitation.dart';
 import '../models/move_out_request.dart';
 import '../models/occupancy_group.dart';
+import '../models/occupancy_member.dart';
 
 abstract class OccupancyRepository {
   Future<List<OccupancyGroup>> getGroupsForOwner(String ownerId);
 
+  Future<OccupancyGroup?> getGroupById(String groupId);
+
   Future<OccupancyGroup?> getGroupForRoom(String roomId);
 
   Future<OccupancyGroup?> getActiveGroupForTenant(String tenantId);
+
+  Future<List<OccupancyMember>> getMembersForGroup(String groupId);
+
+  Future<OccupancyGroup> createOccupancyGroup({
+    required String roomId,
+    required String groupName,
+    required int monthlyRentCentavos,
+    required int dueDay,
+  });
+
+  Future<void> cancelGroupSetup(String groupId);
+
+  Future<void> closeOccupancyGroup(String groupId);
+
+  Future<List<Invitation>> getInvitationsForGroup(String groupId);
+
+  Future<Invitation> generateInvitation(String groupId);
+
+  Future<void> revokeInvitation(String invitationId);
+
+  Future<List<EnrollmentRequest>> getEnrollmentRequestsForGroup(String groupId);
+
+  Future<void> reviewEnrollmentRequest(
+    String requestId, {
+    required bool accept,
+  });
 
   Future<List<MoveOutRequest>> getMoveOutRequestsForOwner(String ownerId);
 

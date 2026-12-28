@@ -66,7 +66,6 @@ class _OwnerShellState extends State<OwnerShell> {
           OwnerPropertiesTab(
             unreadCount: unread,
             onBell: () => _comingSoon('Notifications center'),
-            onSoon: _comingSoon,
           ),
           OwnerPaymentsTab(
             unreadCount: unread,

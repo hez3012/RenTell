@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/state/app_session.dart';
@@ -9,6 +10,8 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_tab_header.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/notification_bell.dart';
+import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/property.dart';
 import '../../../data/models/room.dart';
 import '../../../data/repositories/property_repository.dart';
@@ -18,12 +21,10 @@ class OwnerPropertiesTab extends StatefulWidget {
     super.key,
     required this.unreadCount,
     required this.onBell,
-    required this.onSoon,
   });
 
   final int unreadCount;
   final VoidCallback onBell;
-  final void Function(String label) onSoon;
 
   @override
   State<OwnerPropertiesTab> createState() => _OwnerPropertiesTabState();
@@ -36,8 +37,15 @@ class _PropertyWithRooms {
   final List<Room> rooms;
 }
 
+class _OwnerPropertiesData {
+  const _OwnerPropertiesData({required this.active, required this.archived});
+
+  final List<_PropertyWithRooms> active;
+  final List<_PropertyWithRooms> archived;
+}
+
 class _OwnerPropertiesTabState extends State<OwnerPropertiesTab> {
-  late final Future<List<_PropertyWithRooms>> _future;
+  late Future<_OwnerPropertiesData> _future;
 
   @override
   void initState() {
@@ -45,17 +53,47 @@ class _OwnerPropertiesTabState extends State<OwnerPropertiesTab> {
     _future = _load();
   }
 
-  Future<List<_PropertyWithRooms>> _load() async {
-    final repo = context.read<PropertyRepository>();
+  Future<_OwnerPropertiesData> _load() async {
+    final PropertyRepository repo = context.read<PropertyRepository>();
     final profile = context.read<AppSession>().profile;
-    if (profile == null) return <_PropertyWithRooms>[];
-    final List<Property> props = await repo.getProperties(profile.id);
-    final List<_PropertyWithRooms> result = <_PropertyWithRooms>[];
+    if (profile == null) {
+      return const _OwnerPropertiesData(
+        active: <_PropertyWithRooms>[],
+        archived: <_PropertyWithRooms>[],
+      );
+    }
+    final List<Property> props = await repo.getProperties(
+      profile.id,
+      includeArchived: true,
+    );
+    final List<_PropertyWithRooms> active = <_PropertyWithRooms>[];
+    final List<_PropertyWithRooms> archived = <_PropertyWithRooms>[];
     for (final Property property in props) {
       final List<Room> rooms = await repo.getRooms(property.id);
-      result.add(_PropertyWithRooms(property, rooms));
+      final _PropertyWithRooms item = _PropertyWithRooms(property, rooms);
+      if (property.isActive) {
+        active.add(item);
+      } else {
+        archived.add(item);
+      }
     }
-    return result;
+    return _OwnerPropertiesData(active: active, archived: archived);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  Future<void> _addProperty() async {
+    await context.push('/owner/properties/new');
+    if (mounted) _reload();
+  }
+
+  Future<void> _openProperty(Property property) async {
+    await context.push('/owner/properties/${property.id}');
+    if (mounted) _reload();
   }
 
   @override
@@ -73,19 +111,23 @@ class _OwnerPropertiesTabState extends State<OwnerPropertiesTab> {
             ),
           ),
           Expanded(
-            child: FutureBuilder<List<_PropertyWithRooms>>(
+            child: FutureBuilder<_OwnerPropertiesData>(
               future: _future,
               builder:
                   (
                     BuildContext context,
-                    AsyncSnapshot<List<_PropertyWithRooms>> snapshot,
+                    AsyncSnapshot<_OwnerPropertiesData> snapshot,
                   ) {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    final List<_PropertyWithRooms> items =
-                        snapshot.data ?? const <_PropertyWithRooms>[];
-                    if (items.isEmpty) {
+                    final _OwnerPropertiesData data =
+                        snapshot.data ??
+                        const _OwnerPropertiesData(
+                          active: <_PropertyWithRooms>[],
+                          archived: <_PropertyWithRooms>[],
+                        );
+                    if (data.active.isEmpty && data.archived.isEmpty) {
                       return EmptyState(
                         icon: Icons.apartment_rounded,
                         title: 'No properties yet',
@@ -93,7 +135,7 @@ class _OwnerPropertiesTabState extends State<OwnerPropertiesTab> {
                         action: AppButton(
                           label: 'Add property',
                           icon: Icons.add_home_outlined,
-                          onPressed: () => widget.onSoon('Add property'),
+                          onPressed: _addProperty,
                         ),
                       );
                     }
@@ -101,10 +143,10 @@ class _OwnerPropertiesTabState extends State<OwnerPropertiesTab> {
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                       children: <Widget>[
                         for (final _PropertyWithRooms item
-                            in items) ...<Widget>[
+                            in data.active) ...<Widget>[
                           _PropertyCard(
                             item: item,
-                            onTap: () => widget.onSoon('Property details'),
+                            onTap: () => _openProperty(item.property),
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -114,8 +156,19 @@ class _OwnerPropertiesTabState extends State<OwnerPropertiesTab> {
                           icon: Icons.add_home_outlined,
                           variant: AppButtonVariant.secondary,
                           expand: true,
-                          onPressed: () => widget.onSoon('Add property'),
+                          onPressed: _addProperty,
                         ),
+                        if (data.archived.isNotEmpty) ...<Widget>[
+                          const SectionHeader(title: 'Archived properties'),
+                          for (final _PropertyWithRooms item
+                              in data.archived) ...<Widget>[
+                            _PropertyCard(
+                              item: item,
+                              onTap: () => _openProperty(item.property),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
                       ],
                     );
                   },
@@ -175,6 +228,10 @@ class _PropertyCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (!property.isActive) ...<Widget>[
+                const SizedBox(width: 8),
+                const StatusPill(label: 'Archived', tone: StatusTone.neutral),
+              ],
               const Icon(
                 Icons.chevron_right_rounded,
                 color: AppColors.textSecondary,
@@ -182,7 +239,12 @@ class _PropertyCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (item.rooms.isEmpty)
+          if (!property.isActive)
+            Text(
+              'Read-only — restore the property to manage its rooms.',
+              style: AppTypography.bodySmall,
+            )
+          else if (item.rooms.isEmpty)
             Text(
               'No rooms yet — add a room to get started.',
               style: AppTypography.bodySmall,

@@ -18,4 +18,20 @@ class Property {
   final PropertyStatus status;
 
   bool get isActive => status == PropertyStatus.active;
+
+  Property copyWith({
+    String? name,
+    String? address,
+    String? description,
+    PropertyStatus? status,
+  }) {
+    return Property(
+      id: id,
+      ownerId: ownerId,
+      name: name ?? this.name,
+      address: address ?? this.address,
+      description: description ?? this.description,
+      status: status ?? this.status,
+    );
+  }
 }

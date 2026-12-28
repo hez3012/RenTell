@@ -215,6 +215,44 @@ void main() {
     expect(find.text('Pending Review'), findsOneWidget);
   });
 
+  testWidgets('owner navigates properties -> room -> occupancy group', (
+    WidgetTester tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    await tester.ensureVisible(find.text('Owner demo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Owner demo'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    // Bottom nav Properties icon (unselected: outlined apartment icon).
+    await tester.tap(find.byIcon(Icons.apartment_outlined).last);
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    expect(find.text('Reyes Boarding House'), findsOneWidget);
+
+    await tester.tap(find.text('Reyes Boarding House'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    expect(find.text('Rooms (3)'), findsOneWidget);
+
+    await tester.tap(find.text('Room 101'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+    expect(find.text('Santos Family'), findsOneWidget);
+    expect(find.text('Open occupancy group'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Open occupancy group'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open occupancy group'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+    expect(find.text('Members (1)'), findsOneWidget);
+    expect(find.text('Mika Santos'), findsOneWidget);
+    expect(find.text('K7M4-P9QX'), findsOneWidget);
+    expect(find.text('Enrollment requests (0 pending)'), findsOneWidget);
+  });
+
   testWidgets('status pill renders its label', (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(

@@ -1,3 +1,8 @@
+import '../../models/enrollment_request.dart';
+import '../../models/invitation.dart';
+import '../../models/occupancy_group.dart';
+import '../../models/property.dart';
+import '../../models/room.dart';
 import '../../models/tenant_enrollment.dart';
 import '../../models/user_profile.dart';
 import '../auth_repository.dart';
@@ -24,18 +29,12 @@ class MockAuthRepository implements AuthRepository {
   static const String demoPassword = 'Rentell123!';
   static const String demoInvitationCode = 'K7M4P9QX';
 
-  static const InvitationPreview demoInvitationPreview = InvitationPreview(
-    propertyName: 'Reyes Boarding House',
-    roomLabel: 'Room 101',
-    groupName: 'Santos Family',
-  );
-
   void _seedDemoAccounts() {
-    _accounts[_db.ownerProfile.email.toLowerCase()] = _MockAccount(
+    _accounts[_key(_db.ownerProfile.email)] = _MockAccount(
       profile: _db.ownerProfile,
       password: demoPassword,
     );
-    _accounts[_db.tenantProfile.email.toLowerCase()] = _MockAccount(
+    _accounts[_key(_db.tenantProfile.email)] = _MockAccount(
       profile: _db.tenantProfile,
       password: demoPassword,
     );
@@ -43,8 +42,98 @@ class MockAuthRepository implements AuthRepository {
 
   String _key(String email) => email.trim().toLowerCase();
 
-  AuthResult _resultFor(_MockAccount account) =>
-      AuthResult(profile: account.profile, enrollment: account.enrollment);
+  AuthResult _resultFor(_MockAccount account) {
+    _syncEnrollment(account);
+    return AuthResult(profile: account.profile, enrollment: account.enrollment);
+  }
+
+  OccupancyGroup? _groupById(String id) {
+    for (final OccupancyGroup group in _db.groups) {
+      if (group.id == id) return group;
+    }
+    return null;
+  }
+
+  Room? _roomById(String id) {
+    for (final Room room in _db.rooms) {
+      if (room.id == id) return room;
+    }
+    return null;
+  }
+
+  Property? _propertyById(String id) {
+    for (final Property property in _db.properties) {
+      if (property.id == id) return property;
+    }
+    return null;
+  }
+
+  /// Keeps the tenant's cached enrollment state in sync with the database
+  /// requests (which the Owner accepts/rejects in the mock occupancy repo).
+  void _syncEnrollment(_MockAccount account) {
+    final String profileId = account.profile.id;
+    final List<EnrollmentRequest> requests =
+        _db.enrollmentRequests
+            .where((EnrollmentRequest r) => r.tenantProfileId == profileId)
+            .toList()
+          ..sort(
+            (EnrollmentRequest a, EnrollmentRequest b) =>
+                b.createdAt.compareTo(a.createdAt),
+          );
+    if (requests.isEmpty) {
+      account.enrollment = null;
+      return;
+    }
+    final EnrollmentRequest latest = requests.first;
+    final OccupancyGroup? group = _groupById(latest.groupId);
+    final Room? room = group == null ? null : _roomById(group.roomId);
+    final Property? property = room == null
+        ? null
+        : _propertyById(room.propertyId);
+    final String propertyName = property?.name ?? 'RentTell property';
+    final String roomLabel = room?.label ?? '—';
+    final String groupName = group?.groupName ?? 'Occupancy group';
+
+    switch (latest.status) {
+      case EnrollmentRequestStatus.accepted:
+        account.enrollment = null;
+        account.profile = account.profile.copyWith(
+          onboardingStep: 'done',
+          onboardingCompletedAt:
+              account.profile.onboardingCompletedAt ?? DateTime.now(),
+        );
+        break;
+      case EnrollmentRequestStatus.pending:
+        account.enrollment = TenantEnrollmentInfo(
+          propertyName: propertyName,
+          roomLabel: roomLabel,
+          groupName: groupName,
+          status: TenantEnrollmentStatus.pending,
+          message: latest.message,
+        );
+        break;
+      case EnrollmentRequestStatus.rejected:
+        account.enrollment = TenantEnrollmentInfo(
+          propertyName: propertyName,
+          roomLabel: roomLabel,
+          groupName: groupName,
+          status: TenantEnrollmentStatus.rejected,
+          message: latest.message,
+          rejectionReason: 'The Owner declined this request.',
+        );
+        break;
+      case EnrollmentRequestStatus.cancelled:
+        account.enrollment = TenantEnrollmentInfo(
+          propertyName: propertyName,
+          roomLabel: roomLabel,
+          groupName: groupName,
+          status: TenantEnrollmentStatus.rejected,
+          message: latest.message,
+          rejectionReason: 'The occupancy group was closed before your request was reviewed.',
+        );
+        break;
+    }
+  }
 
   @override
   Future<AuthResult?> restoreSession() async {
@@ -128,8 +217,37 @@ class MockAuthRepository implements AuthRepository {
   @override
   Future<InvitationPreview?> validateInvitationCode(String code) async {
     await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (normalizeInvitationCode(code) == demoInvitationCode) {
-      return demoInvitationPreview;
+    final String normalized = normalizeInvitationCode(code);
+    if (normalized.isEmpty) return null;
+    final DateTime now = DateTime.now();
+    for (final Invitation invitation in _db.invitations) {
+      if (invitation.code != normalized ||
+          invitation.status != InvitationStatus.active ||
+          !invitation.expiresAt.isAfter(now)) {
+        continue;
+      }
+      final OccupancyGroup? group = _groupById(invitation.groupId);
+      if (group == null ||
+          (group.status != OccupancyStatus.setup &&
+              group.status != OccupancyStatus.active)) {
+        continue;
+      }
+      final Room? room = _roomById(group.roomId);
+      final Property? property = room == null
+          ? null
+          : _propertyById(room.propertyId);
+      if (room == null ||
+          property == null ||
+          property.status != PropertyStatus.active ||
+          room.archived) {
+        continue;
+      }
+      return InvitationPreview(
+        invitationId: invitation.id,
+        propertyName: property.name,
+        roomLabel: room.label,
+        groupName: group.groupName,
+      );
     }
     return null;
   }
@@ -145,18 +263,59 @@ class MockAuthRepository implements AuthRepository {
     if (account == null) {
       throw const AuthException('Account no longer exists.');
     }
-    final TenantEnrollmentInfo enrollment = TenantEnrollmentInfo(
+    final DateTime now = DateTime.now();
+    final int invitationIndex = _db.invitations.indexWhere(
+      (Invitation i) => i.id == preview.invitationId,
+    );
+    if (invitationIndex == -1) {
+      throw const AuthException('Invalid or expired invitation code.');
+    }
+    final Invitation invitation = _db.invitations[invitationIndex];
+    if (invitation.status != InvitationStatus.active ||
+        !invitation.expiresAt.isAfter(now)) {
+      throw const AuthException('Invalid or expired invitation code.');
+    }
+    final OccupancyGroup? group = _groupById(invitation.groupId);
+    if (group == null ||
+        (group.status != OccupancyStatus.setup &&
+            group.status != OccupancyStatus.active)) {
+      throw const AuthException('Invalid or expired invitation code.');
+    }
+    final String? trimmedMessage = (message == null || message.trim().isEmpty)
+        ? null
+        : message.trim();
+    final UserProfile updatedProfile = profile.copyWith(
+      displayName: profile.displayName.trim(),
+      contactNumber: profile.contactNumber.trim(),
+      onboardingStep: 'pending',
+    );
+    final EnrollmentRequest request = EnrollmentRequest(
+      id: 'er-${now.microsecondsSinceEpoch}',
+      invitationId: invitation.id,
+      groupId: group.id,
+      tenantProfileId: updatedProfile.id,
+      tenantName: updatedProfile.displayName,
+      tenantEmail: updatedProfile.email,
+      message: trimmedMessage,
+      status: EnrollmentRequestStatus.pending,
+      createdAt: now,
+    );
+    _db.enrollmentRequests.add(request);
+    _db.invitations[invitationIndex] = invitation.copyWith(
+      status: InvitationStatus.used,
+      usedAt: now,
+      usedByProfileId: updatedProfile.id,
+      usedByName: updatedProfile.displayName,
+    );
+    account.profile = updatedProfile;
+    account.enrollment = TenantEnrollmentInfo(
       propertyName: preview.propertyName,
       roomLabel: preview.roomLabel,
       groupName: preview.groupName,
       status: TenantEnrollmentStatus.pending,
-      message: (message == null || message.trim().isEmpty)
-          ? null
-          : message.trim(),
+      message: trimmedMessage,
     );
-    account.enrollment = enrollment;
-    account.profile = profile.copyWith(onboardingStep: 'pending');
-    return AuthResult(profile: account.profile, enrollment: enrollment);
+    return AuthResult(profile: account.profile, enrollment: account.enrollment);
   }
 
   @override
