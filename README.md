@@ -5,7 +5,12 @@
 A Flutter mobile application for Android and iOS that helps boarding house owners and tenants manage rental records in one organized, role-based system — replacing scattered Messenger/SMS conversations and manual notes.
 
 > Academic project for **Mobile Application Development** — Polytechnic University of the Philippines – Taguig.
-> Group 1 – Almi's Army (DIT 3-1), October 2026.
+> **Group 1 – Almi's Army (DIT 3-1):** Mariane Andrea R. Ariba · Hezekiah R. Mejilla · Mary Elizabeth S. Salvador · Clark Justin B. Vasquez
+
+## Try RenTell
+
+- **Fastest (no setup):** download the latest APK from [GitHub Releases](https://github.com/hez3012/RenTell/releases). Release builds will be attached there once app milestones are available. *(The project is currently in planning/early development, so no APK is published yet.)*
+- **Clone and run from source:** follow [SETUP.md](SETUP.md).
 
 ## Problem
 
@@ -33,15 +38,17 @@ RenTell does **not** process online payments, transfer funds, or replace rental 
 | Navigation | go_router |
 | Backend | Supabase (PostgreSQL, Auth, Row Level Security, Storage, Edge Functions, Cron) |
 | Formatting / media | intl, image_picker |
-| Email notifications | Gmail SMTP via backend (planned; not yet configured) |
+| Notifications | In-app + email (Gmail SMTP via backend, planned); banner/push notifications planned |
 | Tooling | Supabase CLI, Deno, VS Code, Git, GitHub |
+
+**App ID:** `com.rentell.app`
 
 ## Project Status
 
 **Early development / planning phase.**
 
 - ✅ Flutter development environment and Android tooling set up
-- ✅ Supabase project, CLI link, and a `health-check` Edge Function configured
+- ✅ Supabase development project, CLI link, and a `health-check` Edge Function configured
 - ✅ Core Flutter packages installed
 - ✅ System architecture decisions documented (accounts, occupancy groups, shared billing, move-out lifecycle, account deletion, timezone standard)
 - ⏳ Remaining architecture topics and database blueprint in progress
@@ -55,33 +62,28 @@ Reference documents (concept paper and installation guide) are in [`docs/referen
 ```text
 rentell/
 ├── lib/                        # Flutter application code (starter only)
-├── android/ · ios/             # Platform projects
+├── android/ · ios/             # Platform projects (app ID com.rentell.app)
 ├── supabase/
 │   ├── functions/health-check/ # Deployed test Edge Function
 │   ├── migrations/             # Version-controlled SQL migrations (empty placeholder)
 │   └── config.toml             # Supabase CLI local config
 ├── docs/reference/             # Concept paper and installation guide (PDF)
 ├── .vscode/                    # Shared editor settings (Deno config)
+├── SETUP.md                    # Clone-and-run guide
 ├── package.json                # Supabase CLI dev dependency
 └── pubspec.yaml                # Flutter dependencies
 ```
 
 ## Getting Started (Developers)
 
-Requirements: Flutter 3.x (Dart 3.x), JDK 17, Android SDK command-line tools, Node.js, Deno, and a connected Android device or emulator.
+See [SETUP.md](SETUP.md) for complete steps. Quick version:
 
 ```powershell
+git clone https://github.com/hez3012/RenTell.git
+cd RenTell
 flutter pub get
 flutter analyze
 flutter run
 ```
 
-Supabase CLI commands (from the project root):
-
-```powershell
-npx supabase login
-npx supabase link --project-ref <project-ref>
-npx supabase functions deploy <function-name> --use-api
-```
-
-Environment files (`.env*`, `supabase/.env*`), `supabase/.temp/`, and `node_modules/` are git-ignored. Credentials and secret keys are never committed to this repository.
+Environment files (`.env*`, `supabase/.env*`), `supabase/.temp/`, `node_modules/`, build outputs, and other generated artifacts are git-ignored. Credentials and secret keys are never committed to this repository — only safe templates (`.env.example`) are tracked.
